@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/signup_screen.dart';
+import '../../features/crop_doctor/models/scan_models.dart';
+import '../../features/crop_doctor/screens/scan_result_screen.dart';
 import '../../features/my_farm/models/farm_models.dart';
 import '../../features/my_farm/screens/activity_history_screen.dart';
 import '../../features/my_farm/screens/add_plot_screen.dart';
@@ -76,6 +80,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final plot = state.extra is Plot ? state.extra as Plot : null;
           return ActivityHistoryScreen(plot: plot);
+        },
+      ),
+      GoRoute(
+        path: '/crop-doctor/result',
+        builder: (context, state) {
+          final extra = state.extra is Map<String, dynamic>
+              ? state.extra as Map<String, dynamic>
+              : const <String, dynamic>{};
+          final scan = extra['scan'] is ScanResult
+              ? extra['scan'] as ScanResult
+              : const ScanResult(id: '', crop: 'General');
+          final bytes = extra['bytes'] is Uint8List ? extra['bytes'] as Uint8List : null;
+          return ScanResultScreen(scan: scan, localBytes: bytes);
         },
       ),
     ],

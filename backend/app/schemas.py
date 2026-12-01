@@ -82,3 +82,20 @@ class ChatMessageOut(BaseModel):
     content: str
     source_label: str | None = None
     created_at: datetime | None = None
+
+
+class ScanResultOut(BaseModel):
+    id: str
+    crop: str
+    image_path: str | None = None
+    image_url: str | None = None
+    is_plant_leaf: bool | None = None
+    image_quality: str | None = None
+    visible_symptoms: list[str] = Field(default_factory=list)
+    possible_issues: list[str] = Field(default_factory=list)
+    general_care_tips: list[str] = Field(default_factory=list)
+    see_expert: bool = False
+    see_expert_reason: str | None = None
+    source_label: str | None = "gemini"
+    disclaimer: str = "AI-suggested, not a confirmed diagnosis"
+    created_at: datetime | None = None

@@ -1,0 +1,141 @@
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+
+from app.auth import AuthenticatedUser, get_current_user
+from app.schemas import ScanResultOut
+from app.services.crop_doctor_service import CropDoctorService, get_crop_doctor_service
+from app.supabase_client import SupabaseRestClient, get_supabase_client
+
+router = APIRouter(prefix="/api/v1/crop-doctor", tags=["crop-doctor"])
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+SCANS_BUCKET = "scans"
+
+
+def _row_to_scan_out(row: dict, signed_url: str | None) -> ScanResultOut:
+    return ScanResultOut(
+        id=str(row.get("id", "")),
+        crop=str(row.get("crop", "General")),
+        image_path=row.get("image_path"),
+        image_url=signed_url,
+        is_plant_leaf=row.get("is_plant_leaf"),
+        image_quality=row.get("image_quality"),
+        visible_symptoms=row.get("visible_symptoms") or [],
+        possible_issues=row.get("possible_issues") or [],
+        general_care_tips=row.get("general_care_tips") or [],
+        see_expert=bool(row.get("see_expert", False)),
+        see_expert_reason=row.get("see_expert_reason"),
+        source_label=row.get("source_label") or "gemini",
+        created_at=row.get("created_at"),
+    )
+
+
+@router.get("/scans", response_model=list[ScanResultOut])
+async def list_scans(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: SupabaseRestClient = Depends(get_supabase_client),
+) -> list[ScanResultOut]:
+    rows = await db.request(
+        "GET",
+        "scans",
+        access_token=user.access_token,
+        params={"select": "*", "order": "created_at.desc", "limit": "25"},
+    )
+    results: list[ScanResultOut] = []
+    for row in rows:
+        path = row.get("image_path")
+        signed_url = (
+            await db.create_signed_url(SCANS_BUCKET, path, access_token=user.access_token)
+            if isinstance(path, str) and path
+            else None
+        )
+        results.append(_row_to_scan_out(row, signed_url))
+    return results
+
+
+@router.post("/scan", response_model=ScanResultOut, status_code=status.HTTP_201_CREATED)
+async def scan_leaf(
+    crop: str = Form(..., min_length=1, max_length=60),
+    image: UploadFile = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: SupabaseRestClient = Depends(get_supabase_client),
+    vision: CropDoctorService = Depends(get_crop_doctor_service),
+) -> ScanResultOut:
+    content_type = (image.content_type or "image/jpeg").lower()
+    if content_type not in ("image/jpeg", "image/jpg", "image/png", "image/webp"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "invalid_image_type",
+                "message": "Please upload a JPEG, PNG, or WebP image.",
+            },
+        )
+
+    image_bytes = await image.read()
+    if not image_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "empty_image", "message": "Uploaded image is empty."},
+        )
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail={
+                "code": "image_too_large",
+                "message": "Image exceeds the 5 MB limit.",
+            },
+        )
+
+    scan_id = str(uuid.uuid4())
+    object_path = f"{user.user_id}/{scan_id}.jpg"
+
+    # 1. Store image in private Supabase Storage bucket 'scans' under {user_id}/{scan_id}.jpg
+    await db.upload_storage_object(
+        SCANS_BUCKET,
+        object_path,
+        image_bytes,
+        content_type="image/jpeg" if content_type == "image/jpg" else content_type,
+        access_token=user.access_token,
+    )
+
+    # 2. Analyze leaf with Gemini Vision (retries once on invalid JSON)
+    result = await vision.analyze_leaf(
+        image_bytes=image_bytes,
+        crop=crop.strip(),
+        mime_type="image/jpeg" if content_type == "image/jpg" else content_type,
+    )
+
+    # 3. Save structured scan record in public.scans (no numeric confidence)
+    saved_rows = await db.request(
+        "POST",
+        "scans",
+        access_token=user.access_token,
+        json_body={
+            "id": scan_id,
+            "user_id": user.user_id,
+            "crop": crop.strip(),
+            "image_path": object_path,
+            "is_plant_leaf": result.is_plant_leaf,
+            "image_quality": result.image_quality,
+            "visible_symptoms": result.visible_symptoms,
+            "possible_issues": result.possible_issues,
+            "general_care_tips": result.general_care_tips,
+            "see_expert": result.see_expert,
+            "see_expert_reason": result.see_expert_reason,
+            "source_label": "gemini",
+        },
+        prefer="return=representation",
+    )
+
+    row = saved_rows[0] if saved_rows else {
+        "id": scan_id,
+        "crop": crop.strip(),
+        "image_path": object_path,
+        **result.model_dump(),
+        "source_label": "gemini",
+    }
+    signed_url = await db.create_signed_url(
+        SCANS_BUCKET, object_path, access_token=user.access_token
+    )
+    return _row_to_scan_out(row, signed_url)

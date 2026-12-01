@@ -88,6 +88,73 @@ class SupabaseRestClient:
             return [data]
         return []
 
+    async def upload_storage_object(
+        self,
+        bucket: str,
+        object_path: str,
+        data: bytes,
+        *,
+        content_type: str,
+        access_token: str,
+    ) -> None:
+        url = f"{self._base_url}/storage/v1/object/{bucket}/{object_path}"
+        headers = self._headers(access_token)
+        headers["Content-Type"] = content_type
+        headers["x-upsert"] = "true"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(url, headers=headers, content=data)
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={"code": "storage_timeout", "message": "Image upload timed out."},
+            ) from exc
+        except httpx.RequestError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={"code": "storage_unreachable", "message": "Unable to reach storage."},
+            ) from exc
+
+        if response.status_code >= 400:
+            raise HTTPException(
+                status_code=response.status_code,
+                detail={"code": "storage_upload_failed", "message": "Failed to store scan image."},
+            )
+
+    async def create_signed_url(
+        self,
+        bucket: str,
+        object_path: str,
+        *,
+        access_token: str,
+        expires_in: int = 3600,
+    ) -> str | None:
+        if not object_path:
+            return None
+        url = f"{self._base_url}/storage/v1/object/sign/{bucket}/{object_path}"
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(
+                    url,
+                    headers=self._headers(access_token),
+                    json={"expiresIn": expires_in},
+                )
+        except Exception:
+            return None
+
+        if response.status_code >= 400:
+            return None
+        try:
+            payload = response.json()
+        except Exception:
+            return None
+        signed = payload.get("signedURL") if isinstance(payload, dict) else None
+        if not isinstance(signed, str) or not signed:
+            return None
+        if signed.startswith("http"):
+            return signed
+        return f"{self._base_url}/storage/v1{signed}"
+
 
 def get_supabase_client(settings: Settings = Depends(get_settings)) -> SupabaseRestClient:
     return SupabaseRestClient(settings)

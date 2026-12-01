@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:cropilot/core/auth/auth_provider.dart';
 import 'package:cropilot/core/network/api_client.dart';
 import 'package:cropilot/core/theme/app_theme.dart';
+import 'package:cropilot/features/crop_doctor/models/scan_models.dart';
+import 'package:cropilot/features/crop_doctor/screens/crop_doctor_screen.dart';
+import 'package:cropilot/features/crop_doctor/screens/scan_result_screen.dart';
 import 'package:cropilot/features/farmbrain/screens/farmbrain_screen.dart';
 import 'package:cropilot/features/my_farm/models/farm_models.dart';
 import 'package:cropilot/features/my_farm/screens/my_farm_overview_screen.dart';
@@ -357,6 +360,76 @@ void main() {
 
       expect(find.text('AI is busy, try again'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('CropDoctorScreen & ScanResultScreen', () {
+    test('ScanResult.fromJson parses nullable fields defensively', () {
+      final scan = ScanResult.fromJson({
+        'id': 's-1',
+        'crop': null,
+        'is_plant_leaf': true,
+        'visible_symptoms': ['Yellow spots', 123],
+        'possible_issues': null,
+      });
+      expect(scan.crop, 'General');
+      expect(scan.visibleSymptoms, ['Yellow spots']);
+      expect(scan.possibleIssues, isEmpty);
+      expect(scan.disclaimer, 'AI-suggested, not a confirmed diagnosis');
+    });
+
+    testWidgets('shows empty state when no inspections exist', (tester) async {
+      final mockHttp = MockClient((_) async => http.Response(jsonEncode([]), 200));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: CropDoctorScreen()),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Camera · Take a photo'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('No inspections yet'), 200);
+      expect(find.text('No inspections yet'), findsOneWidget);
+    });
+
+    testWidgets('ScanResultScreen renders disclaimer and Scan another leaf', (tester) async {
+      const scan = ScanResult(
+        id: 's-1',
+        crop: 'Tomato',
+        isPlantLeaf: true,
+        imageQuality: 'good',
+        visibleSymptoms: ['Brown spots on lower leaves'],
+        possibleIssues: ['Early foliar stress'],
+        generalCareTips: ['Remove heavily affected leaves'],
+        seeExpert: true,
+        seeExpertReason: 'Visit your local Krishi Vigyan Kendra.',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const ScanResultScreen(scan: scan),
+        ),
+      );
+
+      expect(find.text('AI-suggested, not a confirmed diagnosis'), findsOneWidget);
+      expect(find.text('Brown spots on lower leaves'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Scan another leaf'), 200);
+      expect(find.text('Scan another leaf'), findsOneWidget);
     });
   });
 }

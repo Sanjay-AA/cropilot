@@ -134,6 +134,54 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> postMultipart(
+    String path, {
+    required Map<String, String> fields,
+    required String fileField,
+    required List<int> fileBytes,
+    required String fileName,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final uri = _buildUri(path);
+    final token = _getAccessToken();
+
+    try {
+      final request = http.MultipartRequest('POST', uri);
+      request.headers['Accept'] = 'application/json';
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.fields.addAll(fields);
+      request.files.add(
+        http.MultipartFile.fromBytes(fileField, fileBytes, filename: fileName),
+      );
+
+      final streamed = await _httpClient.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed).timeout(timeout);
+      final raw = _decodeResponse(response);
+      if (raw is Map<String, dynamic>) return raw;
+      throw const ApiException(
+        code: 'invalid_response',
+        message: 'Expected a JSON object from the server.',
+      );
+    } on TimeoutException {
+      throw const ApiException(
+        code: 'timeout',
+        message: 'Scan timed out after 30 seconds. Please try again.',
+      );
+    } on SocketException {
+      throw const ApiException(
+        code: 'network_error',
+        message: 'Could not reach the server. Please check your internet connection.',
+      );
+    } on http.ClientException catch (e) {
+      throw ApiException(
+        code: 'network_error',
+        message: 'Network request failed: ${e.message}',
+      );
+    }
+  }
+
   Future<dynamic> _send(
     Future<http.Response> Function() requestFn, {
     bool allowEmpty = false,

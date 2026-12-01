@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../crop_doctor/screens/crop_doctor_screen.dart';
 import '../farmbrain/screens/farmbrain_screen.dart';
 import '../my_farm/screens/my_farm_overview_screen.dart';
 
 class MainShellScreen extends ConsumerStatefulWidget {
-  const MainShellScreen({super.key, this.initialIndex = 2});
+  const MainShellScreen({super.key, this.initialIndex = 1});
 
-  /// Defaults to FarmBrain (index 2) for Phase 4.
+  /// Defaults to Crop Doctor (index 1) for Phase 5.
   final int initialIndex;
 
   @override
@@ -28,12 +29,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
         icon: Icons.home_rounded,
         onSignOut: () => ref.read(supabaseClientProvider).auth.signOut(),
       ),
-      _PlaceholderTab(
-        title: 'Crop Doctor',
-        subtitle: 'AI leaf inspection will be built in a later phase.',
-        icon: Icons.medical_services_outlined,
-        onSignOut: () => ref.read(supabaseClientProvider).auth.signOut(),
-      ),
+      const CropDoctorScreen(),
       const FarmBrainScreen(),
       const MyFarmOverviewScreen(),
     ];
