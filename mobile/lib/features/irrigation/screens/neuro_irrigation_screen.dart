@@ -259,15 +259,19 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                               label: 'Soil Moisture',
                               value: moistureText,
                               source: overview.soilMoisturePct != null ? 'Model estimate' : 'Unavailable',
+                              smallValue: overview.soilMoisturePct == null,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _HeroMetric(
                               label: 'Water Today',
                               value: waterTodayText,
                               source: 'Your log',
+                              smallValue: logSummary.waterTodayLitres == null,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _HeroMetric(
                               label: 'Last Irrigation',
@@ -466,7 +470,7 @@ class _HeroMetric extends StatelessWidget {
           value,
           style: TextStyle(
             color: AppColors.white,
-            fontSize: smallValue ? 12 : 18,
+            fontSize: smallValue ? 12.5 : 18,
             fontWeight: FontWeight.w800,
           ),
         ),

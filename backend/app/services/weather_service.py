@@ -18,9 +18,11 @@ logger = logging.getLogger("cropilot.weather")
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 OPEN_METEO_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+MET_NO_FORECAST_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 
 CACHE_TTL = timedelta(minutes=15)
 STALE_AGE = timedelta(hours=3)
+_inflight_locks: dict[str, asyncio.Lock] = {}
 
 
 def wmo_code_to_condition(code: int | None) -> str:
@@ -176,12 +178,126 @@ class OpenMeteoClient:
                     return normalize_open_meteo_payload(raw, air_quality_index=aqi)
                 except (httpx.TimeoutException, httpx.RequestError, httpx.HTTPStatusError) as exc:
                     last_exc = exc
+                    # Do not retry 429 rate-limits; fall back immediately.
+                    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+                        break
                     if attempt == 0:
                         await asyncio.sleep(0.5)
                         continue
-                    raise
+            # Fallback to met.no Locationforecast 2.0 when Open-Meteo fails/429s.
+            try:
+                return await self._fetch_met_no_fallback(client, latitude, longitude)
+            except Exception:
+                pass
         assert last_exc is not None
         raise last_exc
+
+    async def _fetch_met_no_fallback(
+        self, client: httpx.AsyncClient, latitude: float, longitude: float
+    ) -> dict[str, Any]:
+        """Fallback to free met.no Locationforecast 2.0 when Open-Meteo is rate-limited."""
+        resp = await client.get(
+            MET_NO_FORECAST_URL,
+            params={"lat": round(latitude, 4), "lon": round(longitude, 4)},
+            headers={"User-Agent": "cropilot-backend/1.0 (https://cropilot.in)"},
+            timeout=10.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        timeseries = (
+            data.get("properties", {}).get("timeseries", [])
+            if isinstance(data, dict)
+            else []
+        )
+        if not isinstance(timeseries, list) or not timeseries:
+            raise ValueError("Empty met.no timeseries")
+
+        def _entry_details(entry: dict[str, Any]) -> dict[str, Any]:
+            return entry.get("data", {}).get("instant", {}).get("details", {})
+
+        first = timeseries[0]
+        d0 = _entry_details(first)
+        next_1h = first.get("data", {}).get("next_1_hours", {}).get("details", {})
+        symbol = (
+            first.get("data", {})
+            .get("next_1_hours", {})
+            .get("summary", {})
+            .get("symbol_code")
+        )
+        condition = (
+            str(symbol).replace("_", " ").title() if isinstance(symbol, str) else "Clear"
+        )
+
+        current = {
+            "temperature_c": _finite_float(d0.get("air_temperature")),
+            "humidity_pct": _finite_float(d0.get("relative_humidity")),
+            "precipitation_mm": _finite_float(next_1h.get("precipitation_amount")) or 0.0,
+            "wind_speed_kmh": (
+                round(_finite_float(d0.get("wind_speed")) * 3.6, 1)
+                if _finite_float(d0.get("wind_speed")) is not None
+                else None
+            ),
+            "cloud_cover_pct": _finite_float(d0.get("cloud_area_fraction")),
+            "air_quality_index": None,
+            "weather_code": None,
+            "condition": condition,
+            "observed_at": first.get("time"),
+            "soil_moisture_pct": None,
+            "soil_temperature_c": None,
+            "et0_today_mm": None,
+        }
+
+        hourly: list[dict[str, Any]] = []
+        for entry in timeseries[:24]:
+            det = _entry_details(entry)
+            n1 = entry.get("data", {}).get("next_1_hours", {}).get("details", {})
+            sym = (
+                entry.get("data", {})
+                .get("next_1_hours", {})
+                .get("summary", {})
+                .get("symbol_code")
+            )
+            ws = _finite_float(det.get("wind_speed"))
+            hourly.append(
+                {
+                    "time": entry.get("time"),
+                    "temperature_c": _finite_float(det.get("air_temperature")),
+                    "precipitation_probability_pct": None,
+                    "precipitation_mm": _finite_float(n1.get("precipitation_amount")),
+                    "wind_speed_kmh": round(ws * 3.6, 1) if ws is not None else None,
+                    "condition": str(sym).replace("_", " ").title() if isinstance(sym, str) else "",
+                }
+            )
+
+        by_day: dict[str, list[float]] = {}
+        for entry in timeseries:
+            t = entry.get("time")
+            temp = _finite_float(_entry_details(entry).get("air_temperature"))
+            if isinstance(t, str) and len(t) >= 10 and temp is not None:
+                by_day.setdefault(t[:10], []).append(temp)
+
+        daily = [
+            {
+                "date": day,
+                "temp_max_c": round(max(vals), 1),
+                "temp_min_c": round(min(vals), 1),
+                "precipitation_sum_mm": None,
+                "precipitation_probability_pct": None,
+                "wind_speed_max_kmh": None,
+                "et0_mm": None,
+                "condition": condition,
+            }
+            for day, vals in list(by_day.items())[:7]
+        ]
+
+        return {
+            "timezone": "UTC",
+            "current": current,
+            "hourly": hourly,
+            "daily": daily,
+            "past_3_days_rain_mm": 0.0,
+            "soil_moisture_trend": [],
+        }
 
     async def _fetch_air_quality(
         self, client: httpx.AsyncClient, latitude: float, longitude: float
@@ -352,45 +468,53 @@ async def get_weather_with_cache(
     - If Open-Meteo fails and no cache exists -> source='unavailable', stale=False.
     """
     now_utc = now or datetime.now(timezone.utc)
-    cached = cache.get(latitude, longitude)
+    lock_key = WeatherCache._key(latitude, longitude)
+    lock = _inflight_locks.setdefault(lock_key, asyncio.Lock())
 
-    if cached is not None and (now_utc - cached.fetched_at) < CACHE_TTL:
-        return {
-            **cached.payload,
-            "source": "cached",
-            "fetched_at": cached.fetched_at.isoformat(),
-            "stale": (now_utc - cached.fetched_at) > STALE_AGE,
-        }
-
-    try:
-        fresh = await provider.fetch_forecast(latitude, longitude)
-        cache.set(latitude, longitude, fresh, now_utc)
-        return {
-            **fresh,
-            "source": "live",
-            "fetched_at": now_utc.isoformat(),
-            "stale": False,
-        }
-    except Exception as exc:
-        logger.warning("Open-Meteo fetch failed for (%s, %s): %s", latitude, longitude, exc)
-        if cached is not None:
-            age = now_utc - cached.fetched_at
+    async with lock:
+        cached = cache.get(latitude, longitude)
+        if cached is not None and (now_utc - cached.fetched_at) < CACHE_TTL:
             return {
                 **cached.payload,
                 "source": "cached",
                 "fetched_at": cached.fetched_at.isoformat(),
-                "stale": age > STALE_AGE,
+                "stale": (now_utc - cached.fetched_at) > STALE_AGE,
             }
-        return {
-            "timezone": None,
-            "current": None,
-            "hourly": [],
-            "daily": [],
-            "source": "unavailable",
-            "unavailable_reason": f"{type(exc).__name__}: {exc}",
-            "fetched_at": now_utc.isoformat(),
-            "stale": False,
-        }
+
+        try:
+            fresh = await provider.fetch_forecast(latitude, longitude)
+            cache.set(latitude, longitude, fresh, now_utc)
+            return {
+                **fresh,
+                "source": "live",
+                "fetched_at": now_utc.isoformat(),
+                "stale": False,
+            }
+        except Exception as exc:
+            logger.warning("Weather fetch failed for (%s, %s): %s", latitude, longitude, exc)
+            if cached is not None:
+                age = now_utc - cached.fetched_at
+                return {
+                    **cached.payload,
+                    "source": "cached",
+                    "fetched_at": cached.fetched_at.isoformat(),
+                    "stale": age > STALE_AGE,
+                }
+            short_reason = (
+                "Weather provider rate-limited (429). Please retry shortly."
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
+                else f"{type(exc).__name__}"
+            )
+            return {
+                "timezone": None,
+                "current": None,
+                "hourly": [],
+                "daily": [],
+                "source": "unavailable",
+                "unavailable_reason": short_reason,
+                "fetched_at": now_utc.isoformat(),
+                "stale": False,
+            }
 
 
 def evaluate_weather_alerts(weather: dict[str, Any], *, farm_id: str) -> list[dict[str, Any]]:
