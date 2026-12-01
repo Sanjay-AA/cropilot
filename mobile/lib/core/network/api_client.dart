@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 /// Structured API exception surfaced to UI screens.
 class ApiException implements Exception {
@@ -153,7 +154,12 @@ class ApiClient {
       }
       request.fields.addAll(fields);
       request.files.add(
-        http.MultipartFile.fromBytes(fileField, fileBytes, filename: fileName),
+        http.MultipartFile.fromBytes(
+          fileField,
+          fileBytes,
+          filename: fileName,
+          contentType: _inferImageMediaType(fileName),
+        ),
       );
 
       final streamed = await _httpClient.send(request).timeout(timeout);
@@ -180,6 +186,13 @@ class ApiClient {
         message: 'Network request failed: ${e.message}',
       );
     }
+  }
+
+  MediaType _inferImageMediaType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.png')) return MediaType('image', 'png');
+    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
   }
 
   Future<dynamic> _send(

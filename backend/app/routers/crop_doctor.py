@@ -13,6 +13,22 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 SCANS_BUCKET = "scans"
 
 
+def _detect_image_mime(image_bytes: bytes, declared_type: str | None) -> str | None:
+    """Detect JPEG/PNG/WebP from magic bytes when clients send application/octet-stream."""
+    if image_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if len(image_bytes) >= 12 and image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    ct = (declared_type or "").lower()
+    if ct in ("image/jpeg", "image/jpg"):
+        return "image/jpeg"
+    if ct in ("image/png", "image/webp"):
+        return ct
+    return None
+
+
 def _row_to_scan_out(row: dict, signed_url: str | None) -> ScanResultOut:
     return ScanResultOut(
         id=str(row.get("id", "")),
@@ -62,16 +78,6 @@ async def scan_leaf(
     db: SupabaseRestClient = Depends(get_supabase_client),
     vision: CropDoctorService = Depends(get_crop_doctor_service),
 ) -> ScanResultOut:
-    content_type = (image.content_type or "image/jpeg").lower()
-    if content_type not in ("image/jpeg", "image/jpg", "image/png", "image/webp"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "code": "invalid_image_type",
-                "message": "Please upload a JPEG, PNG, or WebP image.",
-            },
-        )
-
     image_bytes = await image.read()
     if not image_bytes:
         raise HTTPException(
@@ -87,6 +93,16 @@ async def scan_leaf(
             },
         )
 
+    mime_type = _detect_image_mime(image_bytes, image.content_type)
+    if mime_type is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "invalid_image_type",
+                "message": "Please upload a JPEG, PNG, or WebP image.",
+            },
+        )
+
     scan_id = str(uuid.uuid4())
     object_path = f"{user.user_id}/{scan_id}.jpg"
 
@@ -95,7 +111,7 @@ async def scan_leaf(
         SCANS_BUCKET,
         object_path,
         image_bytes,
-        content_type="image/jpeg" if content_type == "image/jpg" else content_type,
+        content_type=mime_type,
         access_token=user.access_token,
     )
 
@@ -103,7 +119,7 @@ async def scan_leaf(
     result = await vision.analyze_leaf(
         image_bytes=image_bytes,
         crop=crop.strip(),
-        mime_type="image/jpeg" if content_type == "image/jpg" else content_type,
+        mime_type=mime_type,
     )
 
     # 3. Save structured scan record in public.scans (no numeric confidence)
