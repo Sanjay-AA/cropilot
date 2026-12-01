@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../farmbrain/screens/farmbrain_screen.dart';
 import '../my_farm/screens/my_farm_overview_screen.dart';
 
 class MainShellScreen extends ConsumerStatefulWidget {
-  const MainShellScreen({super.key, this.initialIndex = 3});
+  const MainShellScreen({super.key, this.initialIndex = 2});
 
-  /// Defaults to My Farm (index 3) for Phase 3.
+  /// Defaults to FarmBrain (index 2) for Phase 4.
   final int initialIndex;
 
   @override
@@ -33,12 +34,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
         icon: Icons.medical_services_outlined,
         onSignOut: () => ref.read(supabaseClientProvider).auth.signOut(),
       ),
-      _PlaceholderTab(
-        title: 'FarmBrain',
-        subtitle: 'FarmBrain AI chat will be built in a later phase.',
-        icon: Icons.auto_awesome_outlined,
-        onSignOut: () => ref.read(supabaseClientProvider).auth.signOut(),
-      ),
+      const FarmBrainScreen(),
       const MyFarmOverviewScreen(),
     ];
 

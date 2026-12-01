@@ -158,10 +158,11 @@ create policy "Users can delete own plots"
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
+  conversation_id uuid not null default gen_random_uuid(),
   plot_id uuid references public.plots (id) on delete set null,
   role text not null check (role in ('user', 'assistant')),
   content text not null,
-  source_label text, -- e.g., 'Gemini AI' or 'System'
+  source_label text, -- e.g., 'gemini' or 'System'
   created_at timestamptz not null default now()
 );
 

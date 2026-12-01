@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cropilot/core/auth/auth_provider.dart';
 import 'package:cropilot/core/network/api_client.dart';
 import 'package:cropilot/core/theme/app_theme.dart';
+import 'package:cropilot/features/farmbrain/screens/farmbrain_screen.dart';
 import 'package:cropilot/features/my_farm/models/farm_models.dart';
 import 'package:cropilot/features/my_farm/screens/my_farm_overview_screen.dart';
 import 'package:flutter/material.dart';
@@ -233,6 +234,129 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Green Valley Farm'), findsOneWidget);
       expect(find.text('Zone A · Tomato'), findsAtLeastNWidgets(1));
+    });
+  });
+
+  group('FarmBrainScreen', () {
+    testWidgets('shows welcome screen with suggestion chips when history is empty', (tester) async {
+      final mockHttp = MockClient((request) async {
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: FarmBrainScreen()),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Hello, Farmer!'), findsOneWidget);
+      expect(find.text('Things you can ask'), findsOneWidget);
+      expect(find.text('Irrigation'), findsOneWidget);
+    });
+
+    testWidgets('loads previous messages and renders markdown without raw asterisks', (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/farmbrain/messages') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'm1',
+                'conversation_id': 'c1',
+                'role': 'user',
+                'content': 'How is my tomato crop?',
+              },
+              {
+                'id': 'm2',
+                'conversation_id': 'c1',
+                'role': 'assistant',
+                'content': '**Watering tip:** Keep soil moist.',
+                'source_label': 'gemini',
+              }
+            ]),
+            200,
+          );
+        }
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: FarmBrainScreen()),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('How is my tomato crop?'), findsOneWidget);
+      expect(find.textContaining('Watering tip:'), findsOneWidget);
+      expect(find.textContaining('**'), findsNothing);
+      expect(find.text('Source: GEMINI'), findsOneWidget);
+    });
+
+    testWidgets('shows AI is busy, try again and Retry on rate limit', (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/farmbrain/chat') {
+          return http.Response(
+            jsonEncode({
+              'error': {'code': 'gemini_rate_limit', 'message': 'AI is busy, try again'}
+            }),
+            429,
+          );
+        }
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: FarmBrainScreen()),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Irrigation'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI is busy, try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
     });
   });
 }

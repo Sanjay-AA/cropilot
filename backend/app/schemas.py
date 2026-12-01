@@ -62,3 +62,23 @@ class PlotOut(BaseModel):
     sowing_date: date | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class FarmBrainChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    conversation_id: str | None = Field(default=None, max_length=64)
+
+
+class FarmBrainChatResponse(BaseModel):
+    reply: str
+    conversation_id: str
+    source: str = "gemini"
+
+
+class ChatMessageOut(BaseModel):
+    id: str
+    conversation_id: str
+    role: str
+    content: str
+    source_label: str | None = None
+    created_at: datetime | None = None

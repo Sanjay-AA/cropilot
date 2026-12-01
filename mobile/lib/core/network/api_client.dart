@@ -92,13 +92,18 @@ class ApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> postJson(
+    String path,
+    Map<String, dynamic> body, {
+    Duration? timeoutOverride,
+  }) async {
     final raw = await _send(
       () => _httpClient.post(
         _buildUri(path),
         headers: _buildHeaders(hasBody: true),
         body: jsonEncode(body),
       ),
+      timeoutOverride: timeoutOverride,
     );
     if (raw is Map<String, dynamic>) return raw;
     throw const ApiException(
@@ -132,9 +137,10 @@ class ApiClient {
   Future<dynamic> _send(
     Future<http.Response> Function() requestFn, {
     bool allowEmpty = false,
+    Duration? timeoutOverride,
   }) async {
     try {
-      final response = await requestFn().timeout(_timeout);
+      final response = await requestFn().timeout(timeoutOverride ?? _timeout);
       return _decodeResponse(response, allowEmpty: allowEmpty);
     } on TimeoutException {
       throw const ApiException(
