@@ -21,14 +21,17 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
   on public.profiles for select
   using (auth.uid() = id);
 
+drop policy if exists "Users can insert own profile" on public.profiles;
 create policy "Users can insert own profile"
   on public.profiles for insert
   with check (auth.uid() = id);
 
+drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
   on public.profiles for update
   using (auth.uid() = id)
@@ -78,19 +81,23 @@ create index if not exists idx_farms_user_id on public.farms (user_id);
 
 alter table public.farms enable row level security;
 
+drop policy if exists "Users can view own farms" on public.farms;
 create policy "Users can view own farms"
   on public.farms for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own farms" on public.farms;
 create policy "Users can insert own farms"
   on public.farms for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can update own farms" on public.farms;
 create policy "Users can update own farms"
   on public.farms for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can delete own farms" on public.farms;
 create policy "Users can delete own farms"
   on public.farms for delete
   using (auth.uid() = user_id);
@@ -118,10 +125,12 @@ create index if not exists idx_plots_farm_id on public.plots (farm_id);
 
 alter table public.plots enable row level security;
 
+drop policy if exists "Users can view own plots" on public.plots;
 create policy "Users can view own plots"
   on public.plots for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own plots" on public.plots;
 create policy "Users can insert own plots"
   on public.plots for insert
   with check (
@@ -132,11 +141,13 @@ create policy "Users can insert own plots"
     )
   );
 
+drop policy if exists "Users can update own plots" on public.plots;
 create policy "Users can update own plots"
   on public.plots for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can delete own plots" on public.plots;
 create policy "Users can delete own plots"
   on public.plots for delete
   using (auth.uid() = user_id);
@@ -159,14 +170,17 @@ create index if not exists idx_chat_messages_user_created
 
 alter table public.chat_messages enable row level security;
 
+drop policy if exists "Users can view own chat messages" on public.chat_messages;
 create policy "Users can view own chat messages"
   on public.chat_messages for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own chat messages" on public.chat_messages;
 create policy "Users can insert own chat messages"
   on public.chat_messages for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can delete own chat messages" on public.chat_messages;
 create policy "Users can delete own chat messages"
   on public.chat_messages for delete
   using (auth.uid() = user_id);
@@ -192,14 +206,27 @@ create index if not exists idx_scans_user_created
 
 alter table public.scans enable row level security;
 
+drop policy if exists "Users can view own scans" on public.scans;
 create policy "Users can view own scans"
   on public.scans for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own scans" on public.scans;
 create policy "Users can insert own scans"
   on public.scans for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can delete own scans" on public.scans;
 create policy "Users can delete own scans"
   on public.scans for delete
   using (auth.uid() = user_id);
+
+-- -----------------------------------------------------------------------------
+-- 6. GRANTS FOR SUPABASE API ROLES (required alongside RLS for PostgREST)
+-- -----------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.farms to authenticated;
+grant select, insert, update, delete on table public.plots to authenticated;
+grant select, insert, delete on table public.chat_messages to authenticated;
+grant select, insert, delete on table public.scans to authenticated;
