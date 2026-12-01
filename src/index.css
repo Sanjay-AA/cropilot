@@ -1,0 +1,102 @@
+@import './theme/tokens.css';
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background-color: #E8EAEF;
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+button, input, textarea, select {
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+/* Mobile shell frame */
+.app-shell {
+  width: 100%;
+  max-width: 412px;
+  min-height: 100vh;
+  background-color: var(--color-bg-app);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 48px rgba(15, 23, 42, 0.12);
+  overflow-x: hidden;
+}
+
+.app-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 84px;
+}
+
+.app-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Shared reusable utility classes */
+.card {
+  background: var(--color-white);
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(245, 245, 245, 0.8);
+  box-shadow: var(--shadow-elevated);
+}
+
+.card-flat {
+  background: var(--color-white);
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+.btn-primary {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1C8D48 0%, #146A36 100%);
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: var(--shadow-button);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.btn-primary:active {
+  transform: scale(0.985);
+}
+
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+}
