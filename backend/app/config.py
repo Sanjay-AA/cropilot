@@ -17,8 +17,9 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed origins, or "*" for all origins in development.
     cors_origins: str = "*"
 
-    # Supabase Auth settings (set these in backend/.env and Render dashboard)
+    # Supabase Auth & PostgREST settings (set these in backend/.env and Render dashboard)
     supabase_url: str = ""
+    supabase_anon_key: str = ""
     supabase_jwt_secret: str = ""
     supabase_jwt_audience: str = "authenticated"
 

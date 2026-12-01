@@ -20,6 +20,7 @@ class AuthenticatedUser:
     user_id: str
     email: str | None
     role: str | None
+    access_token: str
     claims: dict[str, Any]
 
 
@@ -109,5 +110,6 @@ def get_current_user(
         user_id=str(subject),
         email=claims.get("email"),
         role=claims.get("role"),
+        access_token=credentials.credentials,
         claims=claims,
     )

@@ -3,7 +3,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/signup_screen.dart';
-import '../../features/home/auth_verify_home_screen.dart';
+import '../../features/my_farm/models/farm_models.dart';
+import '../../features/my_farm/screens/activity_history_screen.dart';
+import '../../features/my_farm/screens/add_plot_screen.dart';
+import '../../features/my_farm/screens/farm_registration_screen.dart';
+import '../../features/my_farm/screens/plot_details_screen.dart';
+import '../../features/shell/main_shell_screen.dart';
 import '../auth/auth_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -38,7 +43,40 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/home',
-        builder: (context, state) => const AuthVerifyHomeScreen(),
+        builder: (context, state) => const MainShellScreen(),
+      ),
+      GoRoute(
+        path: '/my-farm/register',
+        builder: (context, state) {
+          final farm = state.extra is Farm ? state.extra as Farm : null;
+          return FarmRegistrationScreen(existingFarm: farm);
+        },
+      ),
+      GoRoute(
+        path: '/my-farm/add-plot',
+        builder: (context, state) {
+          final extra = state.extra is Map<String, dynamic>
+              ? state.extra as Map<String, dynamic>
+              : const <String, dynamic>{};
+          final farmId = extra['farmId'] is String ? extra['farmId'] as String : '';
+          final plot = extra['plot'] is Plot ? extra['plot'] as Plot : null;
+          return AddPlotScreen(farmId: farmId, existingPlot: plot);
+        },
+      ),
+      GoRoute(
+        path: '/my-farm/plot/:plotId',
+        builder: (context, state) {
+          final plotId = state.pathParameters['plotId'] ?? '';
+          final plot = state.extra is Plot ? state.extra as Plot : null;
+          return PlotDetailsScreen(plotId: plotId, initialPlot: plot);
+        },
+      ),
+      GoRoute(
+        path: '/my-farm/plot/:plotId/activities',
+        builder: (context, state) {
+          final plot = state.extra is Plot ? state.extra as Plot : null;
+          return ActivityHistoryScreen(plot: plot);
+        },
       ),
     ],
   );

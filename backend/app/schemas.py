@@ -1,0 +1,64 @@
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+
+class FarmCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    location: str | None = Field(default=None, max_length=200)
+    total_area: float | None = Field(default=None, gt=0)
+    area_unit: str = Field(default="acres", max_length=24)
+    farm_type: str | None = Field(default=None, max_length=80)
+
+
+class FarmUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    location: str | None = Field(default=None, max_length=200)
+    total_area: float | None = Field(default=None, gt=0)
+    area_unit: str | None = Field(default=None, max_length=24)
+    farm_type: str | None = Field(default=None, max_length=80)
+
+
+class FarmOut(BaseModel):
+    id: str
+    user_id: str
+    name: str
+    location: str | None = None
+    total_area: float | None = None
+    area_unit: str | None = "acres"
+    farm_type: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class PlotCreate(BaseModel):
+    farm_id: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=120)
+    crop: str = Field(min_length=1, max_length=80)
+    area: float = Field(gt=0)
+    area_unit: str = Field(default="acres", max_length=24)
+    growth_stage: str = Field(min_length=1, max_length=80)
+    sowing_date: date | None = None
+
+
+class PlotUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    crop: str | None = Field(default=None, min_length=1, max_length=80)
+    area: float | None = Field(default=None, gt=0)
+    area_unit: str | None = Field(default=None, max_length=24)
+    growth_stage: str | None = Field(default=None, min_length=1, max_length=80)
+    sowing_date: date | None = None
+
+
+class PlotOut(BaseModel):
+    id: str
+    user_id: str
+    farm_id: str
+    name: str
+    crop: str
+    area: float
+    area_unit: str | None = "acres"
+    growth_stage: str
+    sowing_date: date | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

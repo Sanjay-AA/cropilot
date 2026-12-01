@@ -26,6 +26,13 @@ String? asNullableString(Object? value) {
   return null;
 }
 
+/// Defensive helper: converts int/double/num to double? safely.
+double? asNullableDouble(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}
+
 /// HTTP client for the CROPILOT FastAPI backend.
 /// Enforces a 15-second timeout and attaches Supabase Bearer tokens.
 class ApiClient {
@@ -46,25 +53,89 @@ class ApiClient {
   final http.Client _httpClient;
   final Duration _timeout;
 
-  Future<Map<String, dynamic>> getJson(String path) async {
+  Map<String, String> _buildHeaders({bool hasBody = false}) {
+    final token = _getAccessToken();
+    return <String, String>{
+      'Accept': 'application/json',
+      if (hasBody) 'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  Uri _buildUri(String path) {
     if (_baseUrl.isEmpty) {
       throw const ApiException(
         code: 'missing_api_url',
         message: 'API_BASE_URL is not configured. Pass --dart-define=API_BASE_URL=...',
       );
     }
+    return Uri.parse('$_baseUrl$path');
+  }
 
-    final uri = Uri.parse('$_baseUrl$path');
-    final token = _getAccessToken();
+  Future<Map<String, dynamic>> getJson(String path) async {
+    final raw = await _send(() => _httpClient.get(_buildUri(path), headers: _buildHeaders()));
+    if (raw is Map<String, dynamic>) return raw;
+    throw const ApiException(
+      code: 'invalid_response',
+      message: 'Expected a JSON object from the server.',
+    );
+  }
 
-    final headers = <String, String>{
-      'Accept': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-    };
+  Future<List<Map<String, dynamic>>> getJsonList(String path) async {
+    final raw = await _send(() => _httpClient.get(_buildUri(path), headers: _buildHeaders()));
+    if (raw is List) {
+      return raw.whereType<Map<String, dynamic>>().toList();
+    }
+    throw const ApiException(
+      code: 'invalid_response',
+      message: 'Expected a JSON list from the server.',
+    );
+  }
 
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
+    final raw = await _send(
+      () => _httpClient.post(
+        _buildUri(path),
+        headers: _buildHeaders(hasBody: true),
+        body: jsonEncode(body),
+      ),
+    );
+    if (raw is Map<String, dynamic>) return raw;
+    throw const ApiException(
+      code: 'invalid_response',
+      message: 'Expected a JSON object from the server.',
+    );
+  }
+
+  Future<Map<String, dynamic>> patchJson(String path, Map<String, dynamic> body) async {
+    final raw = await _send(
+      () => _httpClient.patch(
+        _buildUri(path),
+        headers: _buildHeaders(hasBody: true),
+        body: jsonEncode(body),
+      ),
+    );
+    if (raw is Map<String, dynamic>) return raw;
+    throw const ApiException(
+      code: 'invalid_response',
+      message: 'Expected a JSON object from the server.',
+    );
+  }
+
+  Future<void> delete(String path) async {
+    await _send(
+      () => _httpClient.delete(_buildUri(path), headers: _buildHeaders()),
+      allowEmpty: true,
+    );
+  }
+
+  Future<dynamic> _send(
+    Future<http.Response> Function() requestFn, {
+    bool allowEmpty = false,
+  }) async {
     try {
-      final response = await _httpClient.get(uri, headers: headers).timeout(_timeout);
-      return _decodeResponse(response);
+      final response = await requestFn().timeout(_timeout);
+      return _decodeResponse(response, allowEmpty: allowEmpty);
     } on TimeoutException {
       throw const ApiException(
         code: 'timeout',
@@ -83,18 +154,18 @@ class ApiClient {
     }
   }
 
-  Map<String, dynamic> _decodeResponse(http.Response response) {
-    Map<String, dynamic>? decoded;
-    try {
-      final raw = jsonDecode(response.body);
-      if (raw is Map<String, dynamic>) {
-        decoded = raw;
+  dynamic _decodeResponse(http.Response response, {bool allowEmpty = false}) {
+    dynamic decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        // Non-JSON body handled below.
       }
-    } catch (_) {
-      // Non-JSON body handled below.
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (allowEmpty && response.body.isEmpty) return null;
       if (decoded != null) return decoded;
       throw ApiException(
         code: 'invalid_response',
@@ -103,14 +174,15 @@ class ApiClient {
       );
     }
 
-    // Parse our backend's structured error envelope: {"error": {"code", "message"}}
-    final errorObj = decoded?['error'];
-    if (errorObj is Map<String, dynamic>) {
-      throw ApiException(
-        code: asNullableString(errorObj['code']) ?? 'http_${response.statusCode}',
-        message: asNullableString(errorObj['message']) ?? 'Request failed (${response.statusCode})',
-        statusCode: response.statusCode,
-      );
+    if (decoded is Map<String, dynamic>) {
+      final errorObj = decoded['error'];
+      if (errorObj is Map<String, dynamic>) {
+        throw ApiException(
+          code: asNullableString(errorObj['code']) ?? 'http_${response.statusCode}',
+          message: asNullableString(errorObj['message']) ?? 'Request failed (${response.statusCode})',
+          statusCode: response.statusCode,
+        );
+      }
     }
 
     throw ApiException(

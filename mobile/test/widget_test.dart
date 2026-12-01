@@ -3,21 +3,27 @@ import 'dart:convert';
 import 'package:cropilot/core/auth/auth_provider.dart';
 import 'package:cropilot/core/network/api_client.dart';
 import 'package:cropilot/core/theme/app_theme.dart';
-import 'package:cropilot/features/home/auth_verify_home_screen.dart';
+import 'package:cropilot/features/my_farm/models/farm_models.dart';
+import 'package:cropilot/features/my_farm/screens/my_farm_overview_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _FakeSupabaseClient extends Fake implements SupabaseClient {}
 
 void main() {
   group('ApiClient', () {
-    test('attaches Bearer token and parses JSON response', () async {
+    test('attaches Bearer token and parses JSON list', () async {
       final mockHttp = MockClient((request) async {
-        expect(request.url.toString(), 'https://api.example.com/me');
+        expect(request.url.toString(), 'https://api.example.com/farms');
         expect(request.headers['Authorization'], 'Bearer test-jwt-123');
         return http.Response(
-          jsonEncode({'user_id': 'u-1', 'email': 'a@b.com', 'role': 'authenticated'}),
+          jsonEncode([
+            {'id': 'f-1', 'name': 'Green Valley'}
+          ]),
           200,
         );
       });
@@ -28,8 +34,9 @@ void main() {
         httpClient: mockHttp,
       );
 
-      final result = await client.getJson('/me');
-      expect(result['user_id'], 'u-1');
+      final result = await client.getJsonList('/farms');
+      expect(result.length, 1);
+      expect(result.first['name'], 'Green Valley');
     });
 
     test('parses structured backend error envelope', () async {
@@ -61,7 +68,7 @@ void main() {
     test('throws timeout ApiException when request exceeds timeout', () async {
       final mockHttp = MockClient((_) async {
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        return http.Response('{}', 200);
+        return http.Response('[]', 200);
       });
 
       final client = ApiClient(
@@ -72,68 +79,134 @@ void main() {
       );
 
       expect(
-        () => client.getJson('/me'),
+        () => client.getJsonList('/farms'),
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'timeout')),
       );
     });
   });
 
-  group('MeResult defensive parsing', () {
-    test('handles null and non-string fields safely', () {
-      final parsed = MeResult.fromJson({
-        'user_id': null,
-        'email': 12345,
-        'role': null,
+  group('Defensive JSON parsing', () {
+    test('Farm.fromJson handles null fields safely', () {
+      final farm = Farm.fromJson({
+        'id': 'farm-1',
+        'name': null,
+        'location': null,
+        'total_area': 3,
       });
-      expect(parsed.userId, isNull);
-      expect(parsed.email, isNull);
-      expect(parsed.role, isNull);
-      expect(parsed.isEmpty, isTrue);
+      expect(farm.id, 'farm-1');
+      expect(farm.name, 'Unnamed Farm');
+      expect(farm.location, isNull);
+      expect(farm.totalArea, 3.0);
+    });
+
+    test('Plot.fromJson handles null fields safely', () {
+      final plot = Plot.fromJson({
+        'id': 'plot-1',
+        'farm_id': 'farm-1',
+        'name': 'North Field',
+        'crop': 'Tomato',
+        'area': '2.5',
+        'growth_stage': null,
+        'sowing_date': null,
+      });
+      expect(plot.area, 2.5);
+      expect(plot.growthStage, 'Unknown');
+      expect(plot.sowingDate, isNull);
     });
   });
 
-  group('AuthVerifyHomeScreen', () {
-    testWidgets('shows error with Retry button when /me fails', (tester) async {
-      final mockHttp = MockClient((_) async {
-        return http.Response(
-          jsonEncode({
-            'error': {'code': 'unauthorized', 'message': 'Missing token'}
-          }),
-          401,
-        );
+  group('MyFarmOverviewScreen', () {
+    testWidgets('shows empty state with Add your farm when user has no farms', (tester) async {
+      final mockHttp = MockClient((request) async {
+        return http.Response(jsonEncode([]), 200);
       });
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
             apiClientProvider.overrideWithValue(
               ApiClient(
                 baseUrl: 'https://api.example.com',
-                getAccessToken: () => null,
+                getAccessToken: () => 'jwt',
                 httpClient: mockHttp,
               ),
             ),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
-            home: const AuthVerifyHomeScreen(),
+            home: const Scaffold(body: MyFarmOverviewScreen()),
           ),
         ),
       );
 
       await tester.pumpAndSettle();
-      expect(find.textContaining('Missing token'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('No farm registered yet'), findsOneWidget);
+      expect(find.text('Add your farm'), findsOneWidget);
     });
 
-    testWidgets('shows verified user details when /me succeeds', (tester) async {
+    testWidgets('shows error with Retry button when loading fails', (tester) async {
       final mockHttp = MockClient((_) async {
         return http.Response(
           jsonEncode({
-            'user_id': 'farmer-999',
-            'email': 'farmer@cropilot.in',
-            'role': 'authenticated',
+            'error': {'code': 'server_error', 'message': 'Backend unavailable'}
           }),
+          500,
+        );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: MyFarmOverviewScreen()),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Backend unavailable'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+
+    testWidgets('shows farm and plots when data loads', (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/farms') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'f-1',
+                'name': 'Green Valley Farm',
+                'location': 'Nashik, India',
+                'total_area': 4.5,
+                'area_unit': 'acres',
+              }
+            ]),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'p-1',
+              'farm_id': 'f-1',
+              'name': 'Zone A',
+              'crop': 'Tomato',
+              'area': 2.0,
+              'area_unit': 'acres',
+              'growth_stage': 'Flowering',
+            }
+          ]),
           200,
         );
       });
@@ -141,25 +214,25 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
             apiClientProvider.overrideWithValue(
               ApiClient(
                 baseUrl: 'https://api.example.com',
-                getAccessToken: () => 'valid-token',
+                getAccessToken: () => 'jwt',
                 httpClient: mockHttp,
               ),
             ),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
-            home: const AuthVerifyHomeScreen(),
+            home: const Scaffold(body: MyFarmOverviewScreen()),
           ),
         ),
       );
 
       await tester.pumpAndSettle();
-      expect(find.text('Supabase + Render Verified'), findsOneWidget);
-      expect(find.text('farmer-999'), findsOneWidget);
-      expect(find.text('farmer@cropilot.in'), findsOneWidget);
+      expect(find.text('Green Valley Farm'), findsOneWidget);
+      expect(find.text('Zone A · Tomato'), findsAtLeastNWidgets(1));
     });
   });
 }
