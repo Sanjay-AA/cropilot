@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../providers/weather_provider.dart';
+import '../widgets/weather_hero_cards.dart';
 
 /// Climate Shield screen (Figma node 287:1634).
 class ClimateShieldScreen extends ConsumerWidget {
@@ -34,7 +35,10 @@ class ClimateShieldScreen extends ConsumerWidget {
         elevation: 0,
       ),
       body: weatherAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const Padding(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          child: WeatherHeroSkeleton(),
+        ),
         error: (err, _) {
           final msg = err is ApiException ? err.message : 'Unable to load Climate Shield.';
           return Padding(
@@ -47,9 +51,7 @@ class ClimateShieldScreen extends ConsumerWidget {
         },
         data: (weather) {
           final current = weather.current;
-          final sourceBadge = weather.stale
-              ? 'STALE · ${weather.source.toUpperCase()}'
-              : weather.source.toUpperCase();
+          final sourceBadge = formatWeatherSourceBadge(weather);
           final next5Hours = weather.hourly.take(5).toList();
 
           return RefreshIndicator(
@@ -117,66 +119,13 @@ class ClimateShieldScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
 
                 if (weather.source == 'unavailable' || current == null)
-                  ErrorRetryCard(
-                    message: weather.unavailableReason != null
-                        ? 'Weather unavailable: ${weather.unavailableReason}'
-                        : 'Weather data is unavailable right now.',
+                  WeatherUnavailableCard(
+                    weather: weather,
                     onRetry: () => ref.read(weatherProvider.notifier).refresh(),
                   )
                 else ...[
-                  // Hero Card
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF3086CD), Color(0xFF1B68B2)],
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          current.temperatureC != null
-                              ? '${current.temperatureC!.toStringAsFixed(1)}°C'
-                              : '--',
-                          style: const TextStyle(
-                            color: AppColors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          current.condition ?? 'Unknown',
-                          style: const TextStyle(color: Colors.white70, fontSize: 13),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _HeroStat(
-                              label: 'Humidity',
-                              value: current.humidityPct != null
-                                  ? '${current.humidityPct!.toStringAsFixed(0)}%'
-                                  : '--',
-                            ),
-                            _HeroStat(
-                              label: 'Rainfall',
-                              value: current.precipitationMm != null
-                                  ? '${current.precipitationMm!.toStringAsFixed(1)} mm'
-                                  : '--',
-                            ),
-                            _HeroStat(
-                              label: 'Wind Speed',
-                              value: current.windSpeedKmh != null
-                                  ? '${current.windSpeedKmh!.toStringAsFixed(1)} km/h'
-                                  : '--',
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                  // Hero Card (Figma 287:1634)
+                  ClimateShieldHeroCard(weather: weather),
                   const SizedBox(height: AppSpacing.md),
 
                   // Hourly Forecast (Next 5 hours per Figma 287:1634)
@@ -339,27 +288,6 @@ class ClimateShieldScreen extends ConsumerWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
-        Text(
-          value,
-          style: const TextStyle(color: AppColors.white, fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-      ],
     );
   }
 }

@@ -31,6 +31,7 @@ class WeatherCurrent {
     this.windSpeedKmh,
     this.cloudCoverPct,
     this.airQualityIndex,
+    this.isDay,
     this.condition,
     this.observedAt,
   });
@@ -41,10 +42,18 @@ class WeatherCurrent {
   final double? windSpeedKmh;
   final double? cloudCoverPct;
   final double? airQualityIndex;
+  final bool? isDay;
   final String? condition;
   final String? observedAt;
 
   factory WeatherCurrent.fromJson(Map<String, dynamic> json) {
+    final rawIsDay = json['is_day'];
+    bool? parsedIsDay;
+    if (rawIsDay is bool) {
+      parsedIsDay = rawIsDay;
+    } else if (rawIsDay is num) {
+      parsedIsDay = rawIsDay != 0;
+    }
     return WeatherCurrent(
       temperatureC: asNullableDouble(json['temperature_c']),
       humidityPct: asNullableDouble(json['humidity_pct']),
@@ -52,6 +61,7 @@ class WeatherCurrent {
       windSpeedKmh: asNullableDouble(json['wind_speed_kmh']),
       cloudCoverPct: asNullableDouble(json['cloud_cover_pct']),
       airQualityIndex: asNullableDouble(json['air_quality_index']),
+      isDay: parsedIsDay,
       condition: asNullableString(json['condition']),
       observedAt: asNullableString(json['observed_at']),
     );

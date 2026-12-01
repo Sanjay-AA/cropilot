@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/weather_models.dart';
+import '../widgets/weather_hero_cards.dart';
 
 /// Full 7-Day & 24-Hour Forecast screen opened from Climate Shield's
 /// "View Full Forecast" button (built with shared theme components).
@@ -39,7 +40,7 @@ class FullForecastScreen extends StatelessWidget {
                   style: textTheme.titleMedium,
                 ),
               ),
-              StatusPill(label: weather.source.toUpperCase()),
+              StatusPill(label: formatWeatherSourceBadge(weather)),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

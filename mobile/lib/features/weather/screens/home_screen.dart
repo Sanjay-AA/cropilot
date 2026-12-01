@@ -9,6 +9,7 @@ import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/weather_models.dart';
 import '../providers/weather_provider.dart';
+import '../widgets/weather_hero_cards.dart';
 
 /// Home Dashboard (Figma node 210:35).
 class HomeScreen extends ConsumerWidget {
@@ -16,15 +17,30 @@ class HomeScreen extends ConsumerWidget {
 
   final ValueChanged<int> onSwitchTab;
 
+  String _greeting([DateTime? now]) {
+    final hour = (now ?? DateTime.now()).hour;
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }
+
+  String _capitalizeWords(String input) {
+    final parts = input.trim().split(RegExp(r'\s+'));
+    return parts
+        .where((p) => p.isNotEmpty)
+        .map((p) => p[0].toUpperCase() + p.substring(1))
+        .join(' ');
+  }
+
   String _userName(WidgetRef ref) {
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     final metaName = user?.userMetadata?['full_name'];
     if (metaName is String && metaName.trim().isNotEmpty) {
-      return metaName.trim();
+      return _capitalizeWords(metaName);
     }
     final email = user?.email;
     if (email != null && email.contains('@')) {
-      return email.split('@').first;
+      return _capitalizeWords(email.split('@').first);
     }
     return 'Farmer';
   }
@@ -71,7 +87,7 @@ class HomeScreen extends ConsumerWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Good Morning', style: textTheme.bodySmall),
+                    Text(_greeting(), style: textTheme.bodySmall),
                     Text(_userName(ref), style: textTheme.titleLarge),
                   ],
                 ),
@@ -106,10 +122,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
 
             weatherAsync.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-              ),
+              loading: () => const WeatherHeroSkeleton(),
               error: (err, _) {
                 final msg = err is ApiException ? err.message : 'Unable to load weather.';
                 return ErrorRetryCard(
@@ -178,109 +191,19 @@ class HomeScreen extends ConsumerWidget {
     }
 
     final current = weather.current;
-    final tempStr = current?.temperatureC != null
-        ? '${current!.temperatureC!.toStringAsFixed(1)}°'
-        : '--';
-    final condition = current?.condition ?? 'Unavailable';
-    final sourceLabel = weather.stale
-        ? 'STALE (${weather.source.toUpperCase()})'
-        : weather.source.toUpperCase();
+    final sourceLabel = formatWeatherSourceBadge(weather);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Weather Hero Card (Figma 210:35)
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF3086CD), Color(0xFF1B68B2)],
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on_outlined, color: AppColors.white, size: 15),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                weather.location ?? weather.farmName ?? 'Your Farm',
-                                style: const TextStyle(
-                                  color: AppColors.white,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Source: $sourceLabel · Updated ${_formatUpdated(weather.fetchedAt)}',
-                          style: const TextStyle(color: Colors.white70, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        tempStr,
-                        style: const TextStyle(
-                          color: AppColors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
-                          height: 1.1,
-                        ),
-                      ),
-                      Text(
-                        condition,
-                        style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              if (current?.airQualityIndex != null || current?.cloudCoverPct != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    if (current?.airQualityIndex != null)
-                      Expanded(
-                        child: _GlassMiniTile(
-                          label: 'Air Quality Index',
-                          value: current!.airQualityIndex!.toStringAsFixed(0),
-                        ),
-                      ),
-                    if (current?.airQualityIndex != null && current?.cloudCoverPct != null)
-                      const SizedBox(width: 10),
-                    if (current?.cloudCoverPct != null)
-                      Expanded(
-                        child: _GlassMiniTile(
-                          label: 'Cloud Cover',
-                          value: '${current!.cloudCoverPct!.toStringAsFixed(0)}%',
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
+        if (weather.source == 'unavailable' || current == null)
+          WeatherUnavailableCard(
+            weather: weather,
+            onRetry: () => ref.read(weatherProvider.notifier).refresh(),
+          )
+        else
+          HomeWeatherHeroCard(weather: weather),
         const SizedBox(height: AppSpacing.md),
 
         // Climate Shield Card (Figma 210:35)
@@ -397,46 +320,6 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _GlassMiniTile extends StatelessWidget {
-  const _GlassMiniTile({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSlate,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

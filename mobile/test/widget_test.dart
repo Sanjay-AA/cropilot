@@ -13,6 +13,7 @@ import 'package:cropilot/features/my_farm/models/farm_models.dart';
 import 'package:cropilot/features/my_farm/screens/my_farm_overview_screen.dart';
 import 'package:cropilot/features/weather/models/weather_models.dart';
 import 'package:cropilot/features/weather/screens/home_screen.dart';
+import 'package:cropilot/features/weather/widgets/weather_hero_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,13 +22,19 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _FakeGoTrueClient extends Fake implements GoTrueClient {
+  _FakeGoTrueClient({this.user});
+  final User? user;
+
   @override
-  User? get currentUser => null;
+  User? get currentUser => user;
 }
 
 class _FakeSupabaseClient extends Fake implements SupabaseClient {
+  _FakeSupabaseClient({this.user});
+  final User? user;
+
   @override
-  GoTrueClient get auth => _FakeGoTrueClient();
+  GoTrueClient get auth => _FakeGoTrueClient(user: user);
 }
 
 void main() {
@@ -572,7 +579,7 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(find.text('Air Quality Index'), findsOneWidget);
+      expect(find.text('Air Quality\nIndex'), findsOneWidget);
       expect(find.text('55'), findsOneWidget);
       expect(find.text('Cloud Cover'), findsOneWidget);
       expect(find.text('15%'), findsOneWidget);
@@ -644,6 +651,156 @@ void main() {
       expect(find.text('No irrigation logged'), findsAtLeastNWidgets(1));
       expect(find.textContaining('Model estimate (Open-Meteo), not a sensor reading'),
           findsAtLeastNWidgets(1));
+    });
+  });
+
+  testWidgets('HomeScreen capitalises user name and shows local-time greeting', (tester) async {
+    const fakeUser = User(
+      id: 'u-1',
+      appMetadata: {},
+      userMetadata: {'full_name': 'sanjay anand'},
+      aud: 'authenticated',
+      createdAt: '2026-12-01T00:00:00Z',
+    );
+    final mockHttp = MockClient((request) async {
+      if (request.url.path == '/api/v1/weather') {
+        return http.Response(
+          jsonEncode({'has_farm': false, 'has_coordinates': false, 'source': 'unavailable'}),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/weather/alerts') {
+        return http.Response(
+          jsonEncode({
+            'source': 'unavailable',
+            'stale': false,
+            'threshold_notice': 'prototype thresholds, not agronomically validated',
+            'alerts': [],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode([]), 200);
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(_FakeSupabaseClient(user: fakeUser)),
+          apiClientProvider.overrideWithValue(
+            ApiClient(
+              baseUrl: 'https://api.example.com',
+              getAccessToken: () => 'jwt',
+              httpClient: mockHttp,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: HomeScreen(onSwitchTab: (_) {})),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('Sanjay Anand'), findsOneWidget);
+    final hour = DateTime.now().hour;
+    final expectedGreeting = hour < 12
+        ? 'Good Morning'
+        : (hour < 17 ? 'Good Afternoon' : 'Good Evening');
+    expect(find.text(expectedGreeting), findsOneWidget);
+  });
+
+  group('Redesigned weather hero cards', () {
+    testWidgets('HomeWeatherHeroCard hides AQI tile when null and shows when present',
+        (tester) async {
+      const weatherNoAqi = WeatherPayload(
+        hasFarm: true,
+        hasCoordinates: true,
+        source: 'live',
+        stale: false,
+        location: 'Erode, Tamil Nadu, India',
+        fetchedAt: '2026-12-01T10:00:00Z',
+        current: WeatherCurrent(
+          temperatureC: 28.0,
+          cloudCoverPct: 10.0,
+          airQualityIndex: null,
+          isDay: true,
+          condition: 'Clear Sky',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: HomeWeatherHeroCard(weather: weatherNoAqi)),
+        ),
+      );
+      expect(find.text('Cloud Cover'), findsOneWidget);
+      expect(find.text('Air Quality\nIndex'), findsNothing);
+
+      const weatherWithAqi = WeatherPayload(
+        hasFarm: true,
+        hasCoordinates: true,
+        source: 'live',
+        stale: false,
+        location: 'Erode, Tamil Nadu, India',
+        fetchedAt: '2026-12-01T10:00:00Z',
+        current: WeatherCurrent(
+          temperatureC: 28.0,
+          cloudCoverPct: 10.0,
+          airQualityIndex: 72.0,
+          isDay: true,
+          condition: 'Clear Sky',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: HomeWeatherHeroCard(weather: weatherWithAqi)),
+        ),
+      );
+      expect(find.text('Air Quality\nIndex'), findsOneWidget);
+      expect(find.text('Moderate'), findsOneWidget);
+      expect(find.text('Cloud Cover'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+    });
+
+    testWidgets('ClimateShieldHeroCard shows night moon icon, sanitized condition, and glass metrics',
+        (tester) async {
+      const nightWeather = WeatherPayload(
+        hasFarm: true,
+        hasCoordinates: true,
+        source: 'cached',
+        stale: false,
+        location: 'Tiruchengode, Erode, Tamil Nadu, India',
+        fetchedAt: '2026-12-01T15:30:00Z',
+        current: WeatherCurrent(
+          temperatureC: 23.4,
+          humidityPct: 74.0,
+          precipitationMm: 0.2,
+          windSpeedKmh: 9.0,
+          isDay: false,
+          condition: 'Partlycloudy_night',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: ClimateShieldHeroCard(weather: nightWeather)),
+        ),
+      );
+
+      expect(find.byIcon(Icons.nightlight_round), findsOneWidget);
+      expect(find.text('Partly cloudy night'), findsOneWidget);
+      expect(find.text('Humidity'), findsOneWidget);
+      expect(find.text('74%'), findsOneWidget);
+      expect(find.text('Rainfall'), findsOneWidget);
+      expect(find.text('0.2 mm'), findsOneWidget);
+      expect(find.text('Wind Speed'), findsOneWidget);
+      expect(find.text('9 km/h'), findsOneWidget);
     });
   });
 }

@@ -22,7 +22,40 @@ MET_NO_FORECAST_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compac
 
 CACHE_TTL = timedelta(minutes=15)
 STALE_AGE = timedelta(hours=3)
+CACHE_SCHEMA_VERSION = "v2"
 _inflight_locks: dict[str, asyncio.Lock] = {}
+
+
+def _format_met_no_symbol(symbol: str | None) -> str:
+    """Format met.no symbol codes like 'partlycloudy_night' into 'Partly cloudy night'."""
+    if not isinstance(symbol, str) or not symbol.strip():
+        return "Clear"
+    text = symbol.strip().lower().replace("_", " ")
+    replacements = (
+        ("heavyrainshowers", "heavy rain showers"),
+        ("lightrainshowers", "light rain showers"),
+        ("rainshowers", "rain showers"),
+        ("heavysleetshowers", "heavy sleet showers"),
+        ("lightsleetshowers", "light sleet showers"),
+        ("sleetshowers", "sleet showers"),
+        ("heavysnowshowers", "heavy snow showers"),
+        ("lightsnowshowers", "light snow showers"),
+        ("snowshowers", "snow showers"),
+        ("partlycloudy", "partly cloudy"),
+        ("clearsky", "clear sky"),
+        ("heavyrain", "heavy rain"),
+        ("lightrain", "light rain"),
+        ("heavysleet", "heavy sleet"),
+        ("lightsleet", "light sleet"),
+        ("heavysnow", "heavy snow"),
+        ("lightsnow", "light snow"),
+        ("andthunder", "and thunder"),
+        ("polartwilight", "polar twilight"),
+    )
+    for src, dst in replacements:
+        text = text.replace(src, dst)
+    text = " ".join(text.split())
+    return text[0].upper() + text[1:] if text else "Clear"
 
 
 def wmo_code_to_condition(code: int | None) -> str:
@@ -81,7 +114,7 @@ class WeatherCache:
 
     @staticmethod
     def _key(lat: float, lon: float) -> str:
-        return f"{round(lat, 3):.3f},{round(lon, 3):.3f}"
+        return f"{CACHE_SCHEMA_VERSION}:{round(lat, 3):.3f},{round(lon, 3):.3f}"
 
     def get(self, lat: float, lon: float) -> CachedWeatherEntry | None:
         return self._store.get(self._key(lat, lon))
@@ -224,9 +257,7 @@ class OpenMeteoClient:
             .get("summary", {})
             .get("symbol_code")
         )
-        condition = (
-            str(symbol).replace("_", " ").title() if isinstance(symbol, str) else "Clear"
-        )
+        condition = _format_met_no_symbol(symbol)
 
         current = {
             "temperature_c": _finite_float(d0.get("air_temperature")),
@@ -265,7 +296,7 @@ class OpenMeteoClient:
                     "precipitation_probability_pct": None,
                     "precipitation_mm": _finite_float(n1.get("precipitation_amount")),
                     "wind_speed_kmh": round(ws * 3.6, 1) if ws is not None else None,
-                    "condition": str(sym).replace("_", " ").title() if isinstance(sym, str) else "",
+                    "condition": _format_met_no_symbol(sym) if isinstance(sym, str) else "",
                 }
             )
 
@@ -297,6 +328,7 @@ class OpenMeteoClient:
             "daily": daily,
             "past_3_days_rain_mm": 0.0,
             "soil_moisture_trend": [],
+            "_is_fallback": True,
         }
 
     async def _fetch_air_quality(
@@ -462,10 +494,10 @@ async def get_weather_with_cache(
 ) -> dict[str, Any]:
     """
     Resolve weather with 15-min caching and 3-hour staleness flag:
-    - Fresh cache (< 15 min): return cached with source='cached', stale=False.
+    - Fresh cache (< 15 min): return cached with source='live', stale=False, original fetched_at.
     - Otherwise fetch Open-Meteo -> source='live', stale=False.
-    - If Open-Meteo fails and cache exists -> source='cached', stale=(age > 3h).
-    - If Open-Meteo fails and no cache exists -> source='unavailable', stale=False.
+    - If upstream fails and cache exists -> source='cached', stale=(age > 3h).
+    - If upstream fails and no cache exists -> source='unavailable', stale=False.
     """
     now_utc = now or datetime.now(timezone.utc)
     lock_key = WeatherCache._key(latitude, longitude)
@@ -476,14 +508,16 @@ async def get_weather_with_cache(
         if cached is not None and (now_utc - cached.fetched_at) < CACHE_TTL:
             return {
                 **cached.payload,
-                "source": "cached",
+                "source": "live",
                 "fetched_at": cached.fetched_at.isoformat(),
-                "stale": (now_utc - cached.fetched_at) > STALE_AGE,
+                "stale": False,
             }
 
         try:
             fresh = await provider.fetch_forecast(latitude, longitude)
-            cache.set(latitude, longitude, fresh, now_utc)
+            is_fallback = bool(fresh.pop("_is_fallback", False))
+            if not is_fallback:
+                cache.set(latitude, longitude, fresh, now_utc)
             return {
                 **fresh,
                 "source": "live",

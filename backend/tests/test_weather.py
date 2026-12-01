@@ -7,11 +7,15 @@ from fastapi.testclient import TestClient
 from app.auth import AuthenticatedUser, get_current_user
 from app.main import app
 from app.services.weather_service import (
+    CACHE_SCHEMA_VERSION,
+    CachedWeatherEntry,
     WeatherCache,
+    _format_met_no_symbol,
     evaluate_weather_alerts,
     get_open_meteo_client,
     get_weather_cache,
     get_weather_with_cache,
+    normalize_open_meteo_payload,
 )
 from app.supabase_client import get_supabase_client
 
@@ -120,13 +124,25 @@ async def test_weather_cache_live_cached_stale_unavailable() -> None:
     assert res_live["source"] == "live"
     assert res_live["stale"] is False
 
-    # 2. Within 15 min -> cached, not stale
+    # 2. Within 15 min -> cache hit reported as 'live' with original fetched_at
+    res_fresh_hit = await get_weather_with_cache(
+        latitude=20.0,
+        longitude=73.8,
+        provider=FakeWeatherProvider(should_fail=True),  # type: ignore[arg-type]
+        cache=cache,
+        now=t0 + timedelta(minutes=7),
+    )
+    assert res_fresh_hit["source"] == "live"
+    assert res_fresh_hit["stale"] is False
+    assert res_fresh_hit["fetched_at"] == t0.isoformat()
+
+    # 3. > 15 min (< 3h) and upstream fails -> cached, not stale
     res_cached = await get_weather_with_cache(
         latitude=20.0,
         longitude=73.8,
         provider=FakeWeatherProvider(should_fail=True),  # type: ignore[arg-type]
         cache=cache,
-        now=t0 + timedelta(minutes=5),
+        now=t0 + timedelta(minutes=20),
     )
     assert res_cached["source"] == "cached"
     assert res_cached["stale"] is False
@@ -237,3 +253,61 @@ def test_weather_alerts_endpoint_and_dismiss() -> None:
         assert res_after.json()["alerts"] == []
     finally:
         app.dependency_overrides.clear()
+
+
+def test_normalize_open_meteo_extracts_soil_and_et0_fields() -> None:
+    raw = {
+        "timezone": "Asia/Kolkata",
+        "current": {
+            "time": "2026-12-01T12:00",
+            "temperature_2m": 29.0,
+            "relative_humidity_2m": 58.0,
+            "precipitation": 0.0,
+            "wind_speed_10m": 10.0,
+            "cloud_cover": 20.0,
+            "weather_code": 1,
+        },
+        "hourly": {
+            "time": ["2026-12-01T00:00", "2026-12-01T01:00"],
+            "temperature_2m": [22.0, 21.5],
+            "precipitation_probability": [5, 5],
+            "precipitation": [0.0, 0.0],
+            "wind_speed_10m": [6.0, 5.0],
+            "weather_code": [1, 1],
+            "soil_temperature_0cm": [21.9, 21.6],
+            "soil_moisture_0_to_1cm": [0.266, 0.264],
+        },
+        "daily": {
+            "time": ["2026-12-01"],
+            "temperature_2m_max": [31.0],
+            "temperature_2m_min": [21.0],
+            "precipitation_sum": [0.0],
+            "precipitation_probability_max": [10],
+            "wind_speed_10m_max": [12.0],
+            "weather_code": [1],
+            "et0_fao_evapotranspiration": [4.23],
+        },
+    }
+    normalized = normalize_open_meteo_payload(raw, air_quality_index=42.0)
+    assert normalized["current"]["soil_moisture_pct"] == 26.6
+    assert normalized["current"]["soil_temperature_c"] == 21.9
+    assert normalized["current"]["et0_today_mm"] == 4.23
+    assert normalized["daily"][0]["et0_mm"] == 4.23
+    assert normalized["soil_moisture_trend"] == [{"date": "2026-12-01", "moisture_pct": 26.5}]
+
+
+def test_cache_key_is_versioned_and_ignores_legacy_entries() -> None:
+    cache = WeatherCache()
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    # Inject a legacy unversioned entry directly into _store
+    cache._store["11.343,77.727"] = CachedWeatherEntry(
+        payload={"current": {}},
+        fetched_at=t0,
+    )
+    assert cache.get(11.3428, 77.72741) is None
+    assert WeatherCache._key(11.3428, 77.72741).startswith(f"{CACHE_SCHEMA_VERSION}:")
+
+
+def test_format_met_no_symbol_spacing() -> None:
+    assert _format_met_no_symbol("partlycloudy_night") == "Partly cloudy night"
+    assert _format_met_no_symbol("clearsky_day") == "Clear sky day"
