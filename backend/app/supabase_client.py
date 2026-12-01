@@ -116,9 +116,16 @@ class SupabaseRestClient:
             ) from exc
 
         if response.status_code >= 400:
+            detail_msg = "Failed to store scan image."
+            try:
+                err_json = response.json()
+                if isinstance(err_json, dict) and err_json.get("message"):
+                    detail_msg = f"Failed to store scan image: {err_json['message']}"
+            except Exception:
+                pass
             raise HTTPException(
                 status_code=response.status_code,
-                detail={"code": "storage_upload_failed", "message": "Failed to store scan image."},
+                detail={"code": "storage_upload_failed", "message": detail_msg},
             )
 
     async def create_signed_url(

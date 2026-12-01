@@ -6,6 +6,8 @@ class Farm {
     required this.name,
     this.userId,
     this.location,
+    this.latitude,
+    this.longitude,
     this.totalArea,
     this.areaUnit,
     this.farmType,
@@ -15,9 +17,13 @@ class Farm {
   final String? userId;
   final String name;
   final String? location;
+  final double? latitude;
+  final double? longitude;
   final double? totalArea;
   final String? areaUnit;
   final String? farmType;
+
+  bool get hasCoordinates => latitude != null && longitude != null;
 
   factory Farm.fromJson(Map<String, dynamic> json) {
     return Farm(
@@ -25,6 +31,8 @@ class Farm {
       userId: asNullableString(json['user_id']),
       name: asNullableString(json['name']) ?? 'Unnamed Farm',
       location: asNullableString(json['location']),
+      latitude: asNullableDouble(json['latitude']),
+      longitude: asNullableDouble(json['longitude']),
       totalArea: asNullableDouble(json['total_area']),
       areaUnit: asNullableString(json['area_unit']),
       farmType: asNullableString(json['farm_type']),

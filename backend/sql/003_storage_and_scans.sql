@@ -3,6 +3,11 @@
 -- Run this in Supabase Dashboard -> SQL Editor.
 -- =============================================================================
 
+-- 0. Create the private 'scans' bucket if it does not exist yet.
+insert into storage.buckets (id, name, public)
+values ('scans', 'scans', false)
+on conflict (id) do nothing;
+
 -- 1. Storage policies for the private 'scans' bucket.
 -- Files are stored as: {user_id}/{scan_id}.jpg
 drop policy if exists "Users can upload own scan images" on storage.objects;

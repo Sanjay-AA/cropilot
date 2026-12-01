@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 class FarmCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     location: str | None = Field(default=None, max_length=200)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
     total_area: float | None = Field(default=None, gt=0)
     area_unit: str = Field(default="acres", max_length=24)
     farm_type: str | None = Field(default=None, max_length=80)
@@ -14,6 +16,8 @@ class FarmCreate(BaseModel):
 class FarmUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     location: str | None = Field(default=None, max_length=200)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
     total_area: float | None = Field(default=None, gt=0)
     area_unit: str | None = Field(default=None, max_length=24)
     farm_type: str | None = Field(default=None, max_length=80)
@@ -24,6 +28,8 @@ class FarmOut(BaseModel):
     user_id: str
     name: str
     location: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     total_area: float | None = None
     area_unit: str | None = "acres"
     farm_type: str | None = None

@@ -1,0 +1,394 @@
+"""Open-Meteo geocoding, weather normalization, 15-min caching, and alert evaluation."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import httpx
+
+from app import weather_thresholds as thresholds
+
+OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+
+CACHE_TTL = timedelta(minutes=15)
+STALE_AGE = timedelta(hours=3)
+
+
+def wmo_code_to_condition(code: int | None) -> str:
+    """Map WMO weather interpretation codes to concise human-readable labels."""
+    if code is None:
+        return "Unknown"
+    if code == 0:
+        return "Clear Sky"
+    if code in (1, 2):
+        return "Partly Cloudy"
+    if code == 3:
+        return "Overcast"
+    if code in (45, 48):
+        return "Foggy"
+    if code in (51, 53, 55, 56, 57):
+        return "Drizzle"
+    if code in (61, 63, 65, 66, 67, 80, 81, 82):
+        return "Rain"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "Snow"
+    if code in (95, 96, 99):
+        return "Thunderstorm"
+    return "Mixed Conditions"
+
+
+def _finite_float(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _int_val(val: Any) -> int | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
+
+
+@dataclass
+class CachedWeatherEntry:
+    payload: dict[str, Any]
+    fetched_at: datetime
+
+
+class WeatherCache:
+    """In-memory weather cache keyed by rounded (lat, lon)."""
+
+    def __init__(self) -> None:
+        self._store: dict[str, CachedWeatherEntry] = {}
+
+    @staticmethod
+    def _key(lat: float, lon: float) -> str:
+        return f"{round(lat, 3):.3f},{round(lon, 3):.3f}"
+
+    def get(self, lat: float, lon: float) -> CachedWeatherEntry | None:
+        return self._store.get(self._key(lat, lon))
+
+    def set(self, lat: float, lon: float, payload: dict[str, Any], fetched_at: datetime) -> None:
+        self._store[self._key(lat, lon)] = CachedWeatherEntry(
+            payload=payload,
+            fetched_at=fetched_at,
+        )
+
+    def clear(self) -> None:
+        self._store.clear()
+
+
+_weather_cache = WeatherCache()
+
+
+class OpenMeteoClient:
+    """Calls Open-Meteo Geocoding and Forecast APIs with strict timeouts."""
+
+    async def geocode(self, query: str) -> list[dict[str, Any]]:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                OPEN_METEO_GEOCODING_URL,
+                params={"name": query, "count": 6, "language": "en", "format": "json"},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        results = data.get("results") if isinstance(data, dict) else None
+        if not isinstance(results, list):
+            return []
+
+        cleaned: list[dict[str, Any]] = []
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            lat = _finite_float(item.get("latitude"))
+            lon = _finite_float(item.get("longitude"))
+            name = item.get("name")
+            if lat is None or lon is None or not isinstance(name, str) or not name.strip():
+                continue
+            parts = [
+                p.strip()
+                for p in (name, item.get("admin1"), item.get("country"))
+                if isinstance(p, str) and p.strip()
+            ]
+            cleaned.append(
+                {
+                    "name": name.strip(),
+                    "display_name": ", ".join(parts),
+                    "latitude": lat,
+                    "longitude": lon,
+                    "country": item.get("country"),
+                    "admin1": item.get("admin1"),
+                }
+            )
+        return cleaned
+
+    async def fetch_forecast(self, latitude: float, longitude: float) -> dict[str, Any]:
+        params = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "current": (
+                "temperature_2m,relative_humidity_2m,precipitation,"
+                "wind_speed_10m,weather_code"
+            ),
+            "hourly": (
+                "temperature_2m,relative_humidity_2m,wind_speed_10m,"
+                "precipitation,precipitation_probability,weather_code"
+            ),
+            "daily": (
+                "temperature_2m_max,temperature_2m_min,precipitation_sum,"
+                "precipitation_probability_max,wind_speed_10m_max,weather_code"
+            ),
+            "temperature_unit": "celsius",
+            "wind_speed_unit": "kmh",
+            "precipitation_unit": "mm",
+            "timezone": "auto",
+            "forecast_days": 7,
+        }
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(OPEN_METEO_FORECAST_URL, params=params)
+            resp.raise_for_status()
+            raw = resp.json()
+        return normalize_open_meteo_payload(raw)
+
+
+def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
+    """Normalize Open-Meteo response into current, 24h hourly, and 7-day daily."""
+    if not isinstance(raw, dict):
+        raise ValueError("Open-Meteo response must be an object")
+
+    tz_name = raw.get("timezone") if isinstance(raw.get("timezone"), str) else "UTC"
+    current_raw = raw.get("current") if isinstance(raw.get("current"), dict) else {}
+    w_code = _int_val(current_raw.get("weather_code"))
+    current = {
+        "temperature_c": _finite_float(current_raw.get("temperature_2m")),
+        "humidity_pct": _finite_float(current_raw.get("relative_humidity_2m")),
+        "precipitation_mm": _finite_float(current_raw.get("precipitation")),
+        "wind_speed_kmh": _finite_float(current_raw.get("wind_speed_10m")),
+        "weather_code": w_code,
+        "condition": wmo_code_to_condition(w_code),
+        "observed_at": current_raw.get("time"),
+    }
+
+    # 24-hour hourly forecast
+    hourly_raw = raw.get("hourly") if isinstance(raw.get("hourly"), dict) else {}
+    h_times = hourly_raw.get("time") if isinstance(hourly_raw.get("time"), list) else []
+    h_temps = hourly_raw.get("temperature_2m") or []
+    h_rain_prob = hourly_raw.get("precipitation_probability") or []
+    h_rain = hourly_raw.get("precipitation") or []
+    h_wind = hourly_raw.get("wind_speed_10m") or []
+    h_codes = hourly_raw.get("weather_code") or []
+
+    hourly: list[dict[str, Any]] = []
+    for i, t in enumerate(h_times[:24]):
+        code_i = _int_val(h_codes[i]) if i < len(h_codes) else None
+        hourly.append(
+            {
+                "time": t,
+                "temperature_c": _finite_float(h_temps[i]) if i < len(h_temps) else None,
+                "precipitation_probability_pct": (
+                    _finite_float(h_rain_prob[i]) if i < len(h_rain_prob) else None
+                ),
+                "precipitation_mm": _finite_float(h_rain[i]) if i < len(h_rain) else None,
+                "wind_speed_kmh": _finite_float(h_wind[i]) if i < len(h_wind) else None,
+                "condition": wmo_code_to_condition(code_i),
+            }
+        )
+
+    # 7-day daily forecast
+    daily_raw = raw.get("daily") if isinstance(raw.get("daily"), dict) else {}
+    d_dates = daily_raw.get("time") if isinstance(daily_raw.get("time"), list) else []
+    d_max = daily_raw.get("temperature_2m_max") or []
+    d_min = daily_raw.get("temperature_2m_min") or []
+    d_rain = daily_raw.get("precipitation_sum") or []
+    d_prob = daily_raw.get("precipitation_probability_max") or []
+    d_wind = daily_raw.get("wind_speed_10m_max") or []
+    d_codes = daily_raw.get("weather_code") or []
+
+    daily: list[dict[str, Any]] = []
+    for i, d in enumerate(d_dates[:7]):
+        code_i = _int_val(d_codes[i]) if i < len(d_codes) else None
+        daily.append(
+            {
+                "date": d,
+                "temp_max_c": _finite_float(d_max[i]) if i < len(d_max) else None,
+                "temp_min_c": _finite_float(d_min[i]) if i < len(d_min) else None,
+                "precipitation_sum_mm": _finite_float(d_rain[i]) if i < len(d_rain) else None,
+                "precipitation_probability_pct": (
+                    _finite_float(d_prob[i]) if i < len(d_prob) else None
+                ),
+                "wind_speed_max_kmh": _finite_float(d_wind[i]) if i < len(d_wind) else None,
+                "condition": wmo_code_to_condition(code_i),
+            }
+        )
+
+    return {
+        "timezone": tz_name,
+        "current": current,
+        "hourly": hourly,
+        "daily": daily,
+    }
+
+
+async def get_weather_with_cache(
+    *,
+    latitude: float,
+    longitude: float,
+    provider: OpenMeteoClient,
+    cache: WeatherCache = _weather_cache,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """
+    Resolve weather with 15-min caching and 3-hour staleness flag:
+    - Fresh cache (< 15 min): return cached with source='cached', stale=False.
+    - Otherwise fetch Open-Meteo -> source='live', stale=False.
+    - If Open-Meteo fails and cache exists -> source='cached', stale=(age > 3h).
+    - If Open-Meteo fails and no cache exists -> source='unavailable', stale=False.
+    """
+    now_utc = now or datetime.now(timezone.utc)
+    cached = cache.get(latitude, longitude)
+
+    if cached is not None and (now_utc - cached.fetched_at) < CACHE_TTL:
+        return {
+            **cached.payload,
+            "source": "cached",
+            "fetched_at": cached.fetched_at.isoformat(),
+            "stale": (now_utc - cached.fetched_at) > STALE_AGE,
+        }
+
+    try:
+        fresh = await provider.fetch_forecast(latitude, longitude)
+        cache.set(latitude, longitude, fresh, now_utc)
+        return {
+            **fresh,
+            "source": "live",
+            "fetched_at": now_utc.isoformat(),
+            "stale": False,
+        }
+    except Exception:
+        if cached is not None:
+            age = now_utc - cached.fetched_at
+            return {
+                **cached.payload,
+                "source": "cached",
+                "fetched_at": cached.fetched_at.isoformat(),
+                "stale": age > STALE_AGE,
+            }
+        return {
+            "timezone": None,
+            "current": None,
+            "hourly": [],
+            "daily": [],
+            "source": "unavailable",
+            "fetched_at": now_utc.isoformat(),
+            "stale": False,
+        }
+
+
+def evaluate_weather_alerts(weather: dict[str, Any], *, farm_id: str) -> list[dict[str, Any]]:
+    """
+    Evaluate prototype weather alert thresholds.
+    NEVER creates alerts from stale, cached, or unavailable data.
+    """
+    if weather.get("source") != "live" or weather.get("stale") is True:
+        return []
+
+    current = weather.get("current") or {}
+    hourly = weather.get("hourly") or []
+    daily = weather.get("daily") or []
+
+    alerts: list[dict[str, Any]] = []
+    today_tag = (daily[0].get("date") if daily else None) or datetime.now(timezone.utc).strftime(
+        "%Y-%m-%d"
+    )
+
+    temps = [
+        t
+        for t in [current.get("temperature_c"), *(h.get("temperature_c") for h in hourly[:24])]
+        if isinstance(t, (int, float))
+    ]
+    if temps and min(temps) <= thresholds.LOW_TEMP_C:
+        alerts.append(
+            {
+                "alert_key": f"{farm_id}:low_temp:{today_tag}",
+                "alert_type": "low_temperature",
+                "severity": "medium",
+                "title": "Low Temperature Expected",
+                "message": f"Temperature may drop to {min(temps):.1f}°C in the next 24 hours.",
+            }
+        )
+    if temps and max(temps) >= thresholds.HIGH_TEMP_C:
+        alerts.append(
+            {
+                "alert_key": f"{farm_id}:high_temp:{today_tag}",
+                "alert_type": "high_temperature",
+                "severity": "high",
+                "title": "High Heat Expected",
+                "message": f"Temperature may reach {max(temps):.1f}°C in the next 24 hours.",
+            }
+        )
+
+    rain_24h = sum(
+        h.get("precipitation_mm") or 0.0
+        for h in hourly[:24]
+        if isinstance(h.get("precipitation_mm"), (int, float))
+    )
+    if rain_24h >= thresholds.HEAVY_RAIN_MM:
+        alerts.append(
+            {
+                "alert_key": f"{farm_id}:heavy_rain:{today_tag}",
+                "alert_type": "heavy_rain",
+                "severity": "high",
+                "title": "Heavy Rain Expected",
+                "message": f"Up to {rain_24h:.1f} mm rain forecast over the next 24 hours.",
+            }
+        )
+
+    winds = [
+        w
+        for w in [current.get("wind_speed_kmh"), *(h.get("wind_speed_kmh") for h in hourly[:24])]
+        if isinstance(w, (int, float))
+    ]
+    if winds and max(winds) >= thresholds.STRONG_WIND_KMH:
+        alerts.append(
+            {
+                "alert_key": f"{farm_id}:strong_wind:{today_tag}",
+                "alert_type": "strong_wind",
+                "severity": "medium",
+                "title": "Strong Wind Expected",
+                "message": f"Winds may reach {max(winds):.1f} km/h in the next 24 hours.",
+            }
+        )
+
+    humidity = current.get("humidity_pct")
+    if isinstance(humidity, (int, float)) and humidity >= thresholds.HIGH_HUMIDITY_PCT:
+        alerts.append(
+            {
+                "alert_key": f"{farm_id}:high_humidity:{today_tag}",
+                "alert_type": "high_humidity",
+                "severity": "low",
+                "title": "High Humidity",
+                "message": f"Current relative humidity is {humidity:.0f}%.",
+            }
+        )
+
+    return alerts
+
+
+def get_open_meteo_client() -> OpenMeteoClient:
+    return OpenMeteoClient()
+
+
+def get_weather_cache() -> WeatherCache:
+    return _weather_cache

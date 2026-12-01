@@ -43,6 +43,8 @@ class MyFarmNotifier extends AsyncNotifier<MyFarmState> {
   Future<Farm> createFarm({
     required String name,
     String? location,
+    double? latitude,
+    double? longitude,
     double? totalArea,
     String areaUnit = 'acres',
     String? farmType,
@@ -51,6 +53,8 @@ class MyFarmNotifier extends AsyncNotifier<MyFarmState> {
     final json = await api.postJson('/farms', {
       'name': name,
       if (location != null && location.isNotEmpty) 'location': location,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
       if (totalArea != null) 'total_area': totalArea,
       'area_unit': areaUnit,
       if (farmType != null && farmType.isNotEmpty) 'farm_type': farmType,
@@ -64,6 +68,8 @@ class MyFarmNotifier extends AsyncNotifier<MyFarmState> {
     String farmId, {
     String? name,
     String? location,
+    double? latitude,
+    double? longitude,
     double? totalArea,
     String? areaUnit,
     String? farmType,
@@ -72,6 +78,8 @@ class MyFarmNotifier extends AsyncNotifier<MyFarmState> {
     final json = await api.patchJson('/farms/$farmId', {
       if (name != null) 'name': name,
       if (location != null) 'location': location,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
       if (totalArea != null) 'total_area': totalArea,
       if (areaUnit != null) 'area_unit': areaUnit,
       if (farmType != null) 'farm_type': farmType,

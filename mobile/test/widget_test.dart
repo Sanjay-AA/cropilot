@@ -9,6 +9,8 @@ import 'package:cropilot/features/crop_doctor/screens/scan_result_screen.dart';
 import 'package:cropilot/features/farmbrain/screens/farmbrain_screen.dart';
 import 'package:cropilot/features/my_farm/models/farm_models.dart';
 import 'package:cropilot/features/my_farm/screens/my_farm_overview_screen.dart';
+import 'package:cropilot/features/weather/models/weather_models.dart';
+import 'package:cropilot/features/weather/screens/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +18,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class _FakeSupabaseClient extends Fake implements SupabaseClient {}
+class _FakeGoTrueClient extends Fake implements GoTrueClient {
+  @override
+  User? get currentUser => null;
+}
+
+class _FakeSupabaseClient extends Fake implements SupabaseClient {
+  @override
+  GoTrueClient get auth => _FakeGoTrueClient();
+}
 
 void main() {
   group('ApiClient', () {
@@ -430,6 +440,73 @@ void main() {
       expect(find.text('Brown spots on lower leaves'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Scan another leaf'), 200);
       expect(find.text('Scan another leaf'), findsOneWidget);
+    });
+  });
+
+  group('HomeScreen & WeatherPayload', () {
+    test('WeatherPayload.fromJson handles nullable fields defensively', () {
+      final w = WeatherPayload.fromJson({
+        'has_farm': true,
+        'has_coordinates': false,
+        'source': null,
+        'stale': null,
+        'current': null,
+      });
+      expect(w.hasFarm, isTrue);
+      expect(w.hasCoordinates, isFalse);
+      expect(w.source, 'unavailable');
+      expect(w.stale, isFalse);
+      expect(w.current, isNull);
+    });
+
+    testWidgets('HomeScreen shows Set farm location when coordinates are missing', (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/weather') {
+          return http.Response(
+            jsonEncode({
+              'has_farm': true,
+              'has_coordinates': false,
+              'source': 'unavailable',
+              'stale': false,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/v1/weather/alerts') {
+          return http.Response(
+            jsonEncode({
+              'source': 'unavailable',
+              'stale': false,
+              'threshold_notice': 'prototype thresholds, not agronomically validated',
+              'alerts': [],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(body: HomeScreen(onSwitchTab: (_) {})),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Set farm location'), findsAtLeastNWidgets(1));
     });
   });
 }

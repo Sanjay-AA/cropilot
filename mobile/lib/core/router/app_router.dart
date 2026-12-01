@@ -13,6 +13,8 @@ import '../../features/my_farm/screens/add_plot_screen.dart';
 import '../../features/my_farm/screens/farm_registration_screen.dart';
 import '../../features/my_farm/screens/plot_details_screen.dart';
 import '../../features/shell/main_shell_screen.dart';
+import '../../features/weather/screens/climate_shield_screen.dart';
+import '../../features/weather/screens/notifications_screen.dart';
 import '../auth/auth_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -94,6 +96,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           final bytes = extra['bytes'] is Uint8List ? extra['bytes'] as Uint8List : null;
           return ScanResultScreen(scan: scan, localBytes: bytes);
         },
+      ),
+      GoRoute(
+        path: '/climate-shield',
+        builder: (context, state) => const ClimateShieldScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
     ],
   );
