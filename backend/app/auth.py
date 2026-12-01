@@ -1,16 +1,24 @@
+import logging
+import time
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Any
 
+import httpx
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt import InvalidTokenError, PyJWKClient
+from jwt import InvalidTokenError, PyJWK, PyJWKSet
 
 from app.config import Settings, get_settings
 
+logger = logging.getLogger("cropilot.auth")
+
 # auto_error=False lets us return our own structured 401 JSON error instead of FastAPI's default.
 _bearer_scheme = HTTPBearer(auto_error=False)
+
+# Simple in-memory JWKS cache: {jwks_url: (fetched_at_epoch, PyJWKSet)}
+_jwks_cache: dict[str, tuple[float, PyJWKSet]] = {}
+_JWKS_TTL_SECONDS = 300.0
 
 
 @dataclass
@@ -24,17 +32,53 @@ class AuthenticatedUser:
     claims: dict[str, Any]
 
 
-@lru_cache(maxsize=4)
-def _get_jwks_client(jwks_url: str) -> PyJWKClient:
-    """Cache the JWKS client so public keys are fetched and reused across requests."""
-    return PyJWKClient(jwks_url, cache_keys=True)
-
-
 def _unauthorized(message: str, code: str = "unauthorized") -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail={"code": code, "message": message},
     )
+
+
+def _fetch_jwk_set(jwks_url: str, *, force_refresh: bool = False) -> PyJWKSet:
+    """
+    Fetch and cache Supabase's public JWKS using httpx (certifi SSL)
+    instead of urllib, which can fail on some Linux/container environments.
+    """
+    now = time.monotonic()
+    cached = _jwks_cache.get(jwks_url)
+    if not force_refresh and cached is not None:
+        fetched_at, jwk_set = cached
+        if now - fetched_at < _JWKS_TTL_SECONDS:
+            return jwk_set
+
+    response = httpx.get(
+        jwks_url,
+        headers={"Accept": "application/json", "User-Agent": "cropilot-backend/1.0"},
+        timeout=10.0,
+    )
+    response.raise_for_status()
+    jwk_set = PyJWKSet.from_dict(response.json())
+    _jwks_cache[jwks_url] = (now, jwk_set)
+    return jwk_set
+
+
+def _get_signing_key(token: str, jwks_url: str) -> PyJWK:
+    """Find the matching signing key by `kid`, refreshing JWKS once on cache miss."""
+    header = jwt.get_unverified_header(token)
+    kid = header.get("kid")
+
+    jwk_set = _fetch_jwk_set(jwks_url)
+    for key in jwk_set.keys:
+        if kid is None or key.key_id == kid:
+            return key
+
+    # Key may have rotated; force one refresh before failing.
+    jwk_set = _fetch_jwk_set(jwks_url, force_refresh=True)
+    for key in jwk_set.keys:
+        if kid is None or key.key_id == kid:
+            return key
+
+    raise InvalidTokenError(f"Signing key not found in JWKS for kid={kid}")
 
 
 def verify_supabase_token(token: str, settings: Settings) -> dict[str, Any]:
@@ -60,18 +104,22 @@ def verify_supabase_token(token: str, settings: Settings) -> dict[str, Any]:
                 code="auth_not_configured",
             )
         try:
-            jwks_client = _get_jwks_client(settings.supabase_jwks_url)
-            signing_key = jwks_client.get_signing_key_from_jwt(token)
+            signing_key = _get_signing_key(token, settings.supabase_jwks_url)
             return jwt.decode(
                 token,
                 signing_key.key,
                 algorithms=[alg],
                 audience=settings.supabase_jwt_audience,
+                leeway=10,
             )
         except InvalidTokenError as exc:
             raise _unauthorized("Invalid or expired access token", code="invalid_token") from exc
         except Exception as exc:
-            raise _unauthorized("Unable to verify token against JWKS", code="jwks_error") from exc
+            logger.warning("JWKS verification failed for %s: %s", settings.supabase_jwks_url, exc)
+            raise _unauthorized(
+                "Unable to verify token against JWKS",
+                code="jwks_error",
+            ) from exc
 
     # Legacy / local Supabase projects may use symmetric HS256 with SUPABASE_JWT_SECRET.
     if alg == "HS256":
@@ -86,6 +134,7 @@ def verify_supabase_token(token: str, settings: Settings) -> dict[str, Any]:
                 settings.supabase_jwt_secret,
                 algorithms=["HS256"],
                 audience=settings.supabase_jwt_audience,
+                leeway=10,
             )
         except InvalidTokenError as exc:
             raise _unauthorized("Invalid or expired access token", code="invalid_token") from exc

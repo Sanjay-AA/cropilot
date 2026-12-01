@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,10 +15,15 @@ Future<void> main() async {
     return;
   }
 
+  final supabaseUrl = AppConfig.normalizedSupabaseUrl;
+  if (kDebugMode) {
+    debugPrint('SUPABASE_URL=$supabaseUrl');
+  }
+
   // Supabase Flutter persists the user's session automatically across restarts.
   await Supabase.initialize(
-    url: AppConfig.supabaseUrl,
-    publishableKey: AppConfig.supabaseAnonKey,
+    url: supabaseUrl,
+    publishableKey: AppConfig.supabaseAnonKey.trim(),
   );
 
   runApp(const ProviderScope(child: CropilotApp()));

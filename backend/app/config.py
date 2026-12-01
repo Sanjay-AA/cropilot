@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     @property
     def supabase_jwks_url(self) -> str:
-        base = self.supabase_url.rstrip("/")
+        base = self.supabase_url.strip().rstrip("/")
         return f"{base}/auth/v1/.well-known/jwks.json" if base else ""
 
 

@@ -94,11 +94,10 @@ def test_me_accepts_valid_rs256_jwks_token(monkeypatch) -> None:
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public_key = private_key.public_key()
 
-    class FakeJWKClient:
-        def get_signing_key_from_jwt(self, _token: str) -> SimpleNamespace:
-            return SimpleNamespace(key=public_key)
-
-    monkeypatch.setattr("app.auth._get_jwks_client", lambda _url: FakeJWKClient())
+    monkeypatch.setattr(
+        "app.auth._get_signing_key",
+        lambda _token, _url: SimpleNamespace(key=public_key),
+    )
     app.dependency_overrides[get_settings] = lambda: _make_settings(supabase_jwt_secret="")
     try:
         token = jwt.encode(
