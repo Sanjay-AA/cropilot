@@ -118,7 +118,9 @@ class ClimateShieldScreen extends ConsumerWidget {
 
                 if (weather.source == 'unavailable' || current == null)
                   ErrorRetryCard(
-                    message: 'Weather data is unavailable right now.',
+                    message: weather.unavailableReason != null
+                        ? 'Weather unavailable: ${weather.unavailableReason}'
+                        : 'Weather data is unavailable right now.',
                     onRetry: () => ref.read(weatherProvider.notifier).refresh(),
                   )
                 else ...[

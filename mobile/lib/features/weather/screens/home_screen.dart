@@ -307,7 +307,9 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               if (weather.source == 'unavailable' || current == null)
                 Text(
-                  'Weather data is currently unavailable. Pull down to retry.',
+                  weather.unavailableReason != null
+                      ? 'Weather unavailable (${weather.unavailableReason}). Pull down to retry.'
+                      : 'Weather data is currently unavailable. Pull down to retry.',
                   style: textTheme.bodySmall,
                 )
               else

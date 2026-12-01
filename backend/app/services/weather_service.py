@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -10,6 +12,8 @@ from typing import Any
 import httpx
 
 from app import weather_thresholds as thresholds
+
+logger = logging.getLogger("cropilot.weather")
 
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -160,12 +164,24 @@ class OpenMeteoClient:
             "past_days": 3,
             "forecast_days": 7,
         }
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(OPEN_METEO_FORECAST_URL, params=params)
-            resp.raise_for_status()
-            raw = resp.json()
-            aqi = await self._fetch_air_quality(client, latitude, longitude)
-        return normalize_open_meteo_payload(raw, air_quality_index=aqi)
+        headers = {"User-Agent": "cropilot-backend/1.0", "Accept": "application/json"}
+        last_exc: Exception | None = None
+        async with httpx.AsyncClient(timeout=12.0, headers=headers) as client:
+            for attempt in range(2):
+                try:
+                    resp = await client.get(OPEN_METEO_FORECAST_URL, params=params)
+                    resp.raise_for_status()
+                    raw = resp.json()
+                    aqi = await self._fetch_air_quality(client, latitude, longitude)
+                    return normalize_open_meteo_payload(raw, air_quality_index=aqi)
+                except (httpx.TimeoutException, httpx.RequestError, httpx.HTTPStatusError) as exc:
+                    last_exc = exc
+                    if attempt == 0:
+                        await asyncio.sleep(0.5)
+                        continue
+                    raise
+        assert last_exc is not None
+        raise last_exc
 
     async def _fetch_air_quality(
         self, client: httpx.AsyncClient, latitude: float, longitude: float
@@ -355,7 +371,8 @@ async def get_weather_with_cache(
             "fetched_at": now_utc.isoformat(),
             "stale": False,
         }
-    except Exception:
+    except Exception as exc:
+        logger.warning("Open-Meteo fetch failed for (%s, %s): %s", latitude, longitude, exc)
         if cached is not None:
             age = now_utc - cached.fetched_at
             return {
@@ -370,6 +387,7 @@ async def get_weather_with_cache(
             "hourly": [],
             "daily": [],
             "source": "unavailable",
+            "unavailable_reason": f"{type(exc).__name__}: {exc}",
             "fetched_at": now_utc.isoformat(),
             "stale": False,
         }

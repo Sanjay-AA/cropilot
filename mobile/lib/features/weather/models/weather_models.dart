@@ -125,6 +125,7 @@ class WeatherPayload {
     required this.hasCoordinates,
     required this.source,
     required this.stale,
+    this.unavailableReason,
     this.farmId,
     this.farmName,
     this.location,
@@ -139,6 +140,7 @@ class WeatherPayload {
   final bool hasCoordinates;
   final String source;
   final bool stale;
+  final String? unavailableReason;
   final String? farmId;
   final String? farmName;
   final String? location;
@@ -159,6 +161,7 @@ class WeatherPayload {
           json['has_coordinates'] is bool ? json['has_coordinates'] as bool : false,
       source: asNullableString(json['source']) ?? 'unavailable',
       stale: json['stale'] is bool ? json['stale'] as bool : false,
+      unavailableReason: asNullableString(json['unavailable_reason']),
       farmId: asNullableString(json['farm_id']),
       farmName: asNullableString(json['farm_name']),
       location: asNullableString(json['location']),
