@@ -7,6 +7,8 @@ import 'package:cropilot/features/crop_doctor/models/scan_models.dart';
 import 'package:cropilot/features/crop_doctor/screens/crop_doctor_screen.dart';
 import 'package:cropilot/features/crop_doctor/screens/scan_result_screen.dart';
 import 'package:cropilot/features/farmbrain/screens/farmbrain_screen.dart';
+import 'package:cropilot/features/irrigation/models/irrigation_models.dart';
+import 'package:cropilot/features/irrigation/screens/neuro_irrigation_screen.dart';
 import 'package:cropilot/features/my_farm/models/farm_models.dart';
 import 'package:cropilot/features/my_farm/screens/my_farm_overview_screen.dart';
 import 'package:cropilot/features/weather/models/weather_models.dart';
@@ -507,6 +509,141 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.text('Set farm location'), findsAtLeastNWidgets(1));
+    });
+
+    testWidgets('HomeScreen shows real AQI/cloud cover when present and Coming next for NeuroIrrigation',
+        (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/weather') {
+          return http.Response(
+            jsonEncode({
+              'has_farm': true,
+              'has_coordinates': true,
+              'farm_id': 'f1',
+              'farm_name': 'Green Valley',
+              'location': 'Nashik, India',
+              'source': 'live',
+              'stale': false,
+              'fetched_at': '2026-12-01T10:00:00Z',
+              'current': {
+                'temperature_c': 28.0,
+                'humidity_pct': 60.0,
+                'precipitation_mm': 0.0,
+                'wind_speed_kmh': 10.0,
+                'cloud_cover_pct': 15.0,
+                'air_quality_index': 55.0,
+                'condition': 'Clear Sky',
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/api/v1/weather/alerts') {
+          return http.Response(
+            jsonEncode({
+              'source': 'live',
+              'stale': false,
+              'threshold_notice': 'prototype thresholds, not agronomically validated',
+              'alerts': [],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(body: HomeScreen(onSwitchTab: (_) {})),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Air Quality Index'), findsOneWidget);
+      expect(find.text('55'), findsOneWidget);
+      expect(find.text('Cloud Cover'), findsOneWidget);
+      expect(find.text('15%'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Open NeuroIrrigation'), 200);
+      expect(find.text('Open NeuroIrrigation'), findsOneWidget);
+    });
+  });
+
+  group('NeuroIrrigationScreen & IrrigationOverview', () {
+    test('IrrigationOverview.fromJson parses nullable fields defensively', () {
+      final overview = IrrigationOverview.fromJson({
+        'has_farm': true,
+        'has_coordinates': false,
+        'weather_source': null,
+        'soil_moisture_pct': null,
+        'log_summary': {'has_logs': false},
+      });
+      expect(overview.hasFarm, isTrue);
+      expect(overview.soilMoisturePct, isNull);
+      expect(overview.logSummary.hasLogs, isFalse);
+    });
+
+    testWidgets('shows No irrigation logged and model estimate label when logs are empty',
+        (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/irrigation/overview') {
+          return http.Response(
+            jsonEncode({
+              'has_farm': true,
+              'has_coordinates': true,
+              'farm': {'id': 'f1', 'name': 'Green Valley'},
+              'plots': [],
+              'weather_source': 'live',
+              'stale': false,
+              'soil_moisture_pct': 34.0,
+              'soil_temperature_c': 29.0,
+              'soil_source': 'model estimate',
+              'moisture_trend': [],
+              'recommendations': [],
+              'log_summary': {'has_logs': false},
+              'defaults_notice': 'prototype defaults, not agronomically validated',
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const NeuroIrrigationScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('No irrigation logged'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('Model estimate (Open-Meteo), not a sensor reading'),
+          findsAtLeastNWidgets(1));
     });
   });
 }

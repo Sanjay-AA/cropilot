@@ -255,6 +255,29 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (current?.airQualityIndex != null || current?.cloudCoverPct != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    if (current?.airQualityIndex != null)
+                      Expanded(
+                        child: _GlassMiniTile(
+                          label: 'Air Quality Index',
+                          value: current!.airQualityIndex!.toStringAsFixed(0),
+                        ),
+                      ),
+                    if (current?.airQualityIndex != null && current?.cloudCoverPct != null)
+                      const SizedBox(width: 10),
+                    if (current?.cloudCoverPct != null)
+                      Expanded(
+                        child: _GlassMiniTile(
+                          label: 'Cloud Cover',
+                          value: '${current!.cloudCoverPct!.toStringAsFixed(0)}%',
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -335,38 +358,83 @@ class HomeScreen extends ConsumerWidget {
         _QuickShortcutsRow(onSwitchTab: onSwitchTab),
         const SizedBox(height: AppSpacing.md),
 
-        // NeuroIrrigation Coming Soon (never show fake soil values)
+        // NeuroIrrigation Card (Figma 210:35)
         SectionCard(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF3FA),
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                ),
-                child: const Icon(Icons.water_drop_outlined, color: AppColors.blue, size: 18),
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF3FA),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
+                    child: const Icon(Icons.water_drop_outlined, color: AppColors.blue, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('NeuroIrrigation', style: textTheme.titleMedium),
+                        Text('Model estimate & irrigation logs', style: textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('NeuroIrrigation', style: textTheme.titleMedium),
-                    Text('Smart soil moisture & irrigation', style: textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              const StatusPill(
-                label: 'Coming soon',
-                backgroundColor: AppColors.bgSoft,
-                textColor: AppColors.textMuted,
+              const SizedBox(height: AppSpacing.md),
+              ElevatedButton(
+                onPressed: () => context.push('/neuro-irrigation'),
+                child: const Text('Open NeuroIrrigation'),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _GlassMiniTile extends StatelessWidget {
+  const _GlassMiniTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSlate,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textDark,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

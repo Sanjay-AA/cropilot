@@ -7,13 +7,18 @@ import '../../features/auth/login_screen.dart';
 import '../../features/auth/signup_screen.dart';
 import '../../features/crop_doctor/models/scan_models.dart';
 import '../../features/crop_doctor/screens/scan_result_screen.dart';
+import '../../features/irrigation/models/irrigation_models.dart';
+import '../../features/irrigation/screens/irrigation_subscreens.dart';
+import '../../features/irrigation/screens/neuro_irrigation_screen.dart';
 import '../../features/my_farm/models/farm_models.dart';
 import '../../features/my_farm/screens/activity_history_screen.dart';
 import '../../features/my_farm/screens/add_plot_screen.dart';
 import '../../features/my_farm/screens/farm_registration_screen.dart';
 import '../../features/my_farm/screens/plot_details_screen.dart';
 import '../../features/shell/main_shell_screen.dart';
+import '../../features/weather/models/weather_models.dart';
 import '../../features/weather/screens/climate_shield_screen.dart';
+import '../../features/weather/screens/full_forecast_screen.dart';
 import '../../features/weather/screens/notifications_screen.dart';
 import '../auth/auth_provider.dart';
 
@@ -102,8 +107,54 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ClimateShieldScreen(),
       ),
       GoRoute(
+        path: '/climate-shield/forecast',
+        builder: (context, state) {
+          final weather = state.extra is WeatherPayload
+              ? state.extra as WeatherPayload
+              : const WeatherPayload(
+                  hasFarm: false,
+                  hasCoordinates: false,
+                  source: 'unavailable',
+                  stale: false,
+                );
+          return FullForecastScreen(weather: weather);
+        },
+      ),
+      GoRoute(
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/neuro-irrigation',
+        builder: (context, state) => const NeuroIrrigationScreen(),
+      ),
+      GoRoute(
+        path: '/neuro-irrigation/schedule',
+        builder: (context, state) {
+          final farmId = state.extra is String ? state.extra as String : '';
+          return IrrigationScheduleScreen(farmId: farmId);
+        },
+      ),
+      GoRoute(
+        path: '/neuro-irrigation/zones',
+        builder: (context, state) {
+          final overview = state.extra as IrrigationOverview;
+          return ZoneControlScreen(overview: overview);
+        },
+      ),
+      GoRoute(
+        path: '/neuro-irrigation/usage',
+        builder: (context, state) {
+          final overview = state.extra as IrrigationOverview;
+          return WaterUsageScreen(overview: overview);
+        },
+      ),
+      GoRoute(
+        path: '/neuro-irrigation/settings',
+        builder: (context, state) {
+          final overview = state.extra as IrrigationOverview;
+          return IrrigationSettingsScreen(overview: overview);
+        },
       ),
     ],
   );

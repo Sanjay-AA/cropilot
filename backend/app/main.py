@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth import AuthenticatedUser, get_current_user
 from app.config import get_settings
 from app.errors import register_exception_handlers
-from app.routers import crop_doctor, farmbrain, farms, plots, weather
+from app.routers import crop_doctor, farmbrain, farms, irrigation, plots, weather
 
 settings = get_settings()
 
@@ -28,6 +28,7 @@ app.include_router(plots.router)
 app.include_router(farmbrain.router)
 app.include_router(crop_doctor.router)
 app.include_router(weather.router)
+app.include_router(irrigation.router)
 
 
 @app.get("/health")

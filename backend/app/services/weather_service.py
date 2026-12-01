@@ -12,6 +12,7 @@ import httpx
 from app import weather_thresholds as thresholds
 
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 OPEN_METEO_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 
 CACHE_TTL = timedelta(minutes=15)
@@ -140,30 +141,61 @@ class OpenMeteoClient:
             "longitude": longitude,
             "current": (
                 "temperature_2m,relative_humidity_2m,precipitation,"
-                "wind_speed_10m,weather_code"
+                "wind_speed_10m,cloud_cover,weather_code"
             ),
             "hourly": (
                 "temperature_2m,relative_humidity_2m,wind_speed_10m,"
-                "precipitation,precipitation_probability,weather_code"
+                "precipitation,precipitation_probability,weather_code,"
+                "soil_temperature_0cm,soil_moisture_0_to_1cm"
             ),
             "daily": (
                 "temperature_2m_max,temperature_2m_min,precipitation_sum,"
-                "precipitation_probability_max,wind_speed_10m_max,weather_code"
+                "precipitation_probability_max,wind_speed_10m_max,weather_code,"
+                "et0_fao_evapotranspiration"
             ),
             "temperature_unit": "celsius",
             "wind_speed_unit": "kmh",
             "precipitation_unit": "mm",
             "timezone": "auto",
+            "past_days": 3,
             "forecast_days": 7,
         }
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(OPEN_METEO_FORECAST_URL, params=params)
             resp.raise_for_status()
             raw = resp.json()
-        return normalize_open_meteo_payload(raw)
+            aqi = await self._fetch_air_quality(client, latitude, longitude)
+        return normalize_open_meteo_payload(raw, air_quality_index=aqi)
+
+    async def _fetch_air_quality(
+        self, client: httpx.AsyncClient, latitude: float, longitude: float
+    ) -> float | None:
+        """Fetch real AQI from Open-Meteo Air Quality API; return None if unavailable."""
+        try:
+            resp = await client.get(
+                OPEN_METEO_AIR_QUALITY_URL,
+                params={
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "current": "us_aqi",
+                    "timezone": "auto",
+                },
+                timeout=6.0,
+            )
+            if resp.status_code >= 400:
+                return None
+            data = resp.json()
+            current = data.get("current") if isinstance(data, dict) else None
+            if isinstance(current, dict):
+                return _finite_float(current.get("us_aqi"))
+        except Exception:
+            return None
+        return None
 
 
-def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
+def normalize_open_meteo_payload(
+    raw: Any, *, air_quality_index: float | None = None
+) -> dict[str, Any]:
     """Normalize Open-Meteo response into current, 24h hourly, and 7-day daily."""
     if not isinstance(raw, dict):
         raise ValueError("Open-Meteo response must be an object")
@@ -176,12 +208,14 @@ def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
         "humidity_pct": _finite_float(current_raw.get("relative_humidity_2m")),
         "precipitation_mm": _finite_float(current_raw.get("precipitation")),
         "wind_speed_kmh": _finite_float(current_raw.get("wind_speed_10m")),
+        "cloud_cover_pct": _finite_float(current_raw.get("cloud_cover")),
+        "air_quality_index": air_quality_index,
         "weather_code": w_code,
         "condition": wmo_code_to_condition(w_code),
         "observed_at": current_raw.get("time"),
     }
 
-    # 24-hour hourly forecast
+    # 24-hour hourly forecast (and soil moisture / temperature model estimates)
     hourly_raw = raw.get("hourly") if isinstance(raw.get("hourly"), dict) else {}
     h_times = hourly_raw.get("time") if isinstance(hourly_raw.get("time"), list) else []
     h_temps = hourly_raw.get("temperature_2m") or []
@@ -189,13 +223,21 @@ def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
     h_rain = hourly_raw.get("precipitation") or []
     h_wind = hourly_raw.get("wind_speed_10m") or []
     h_codes = hourly_raw.get("weather_code") or []
+    h_soil_temp = hourly_raw.get("soil_temperature_0cm") or []
+    h_soil_moist = hourly_raw.get("soil_moisture_0_to_1cm") or []
+
+    # With past_days=3, the first 72 hours are past 3 days; today starts at index 72 if available.
+    start_idx = 72 if len(h_times) > 72 else 0
 
     hourly: list[dict[str, Any]] = []
-    for i, t in enumerate(h_times[:24]):
+    for offset in range(24):
+        i = start_idx + offset
+        if i >= len(h_times):
+            break
         code_i = _int_val(h_codes[i]) if i < len(h_codes) else None
         hourly.append(
             {
-                "time": t,
+                "time": h_times[i],
                 "temperature_c": _finite_float(h_temps[i]) if i < len(h_temps) else None,
                 "precipitation_probability_pct": (
                     _finite_float(h_rain_prob[i]) if i < len(h_rain_prob) else None
@@ -206,7 +248,19 @@ def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
             }
         )
 
-    # 7-day daily forecast
+    # Current modelled soil moisture (%) & soil temperature (C) from Open-Meteo
+    curr_soil_m_raw = (
+        _finite_float(h_soil_moist[start_idx]) if start_idx < len(h_soil_moist) else None
+    )
+    curr_soil_t_raw = (
+        _finite_float(h_soil_temp[start_idx]) if start_idx < len(h_soil_temp) else None
+    )
+    current["soil_moisture_pct"] = (
+        round(curr_soil_m_raw * 100.0, 1) if curr_soil_m_raw is not None else None
+    )
+    current["soil_temperature_c"] = curr_soil_t_raw
+
+    # Daily forecast (with past_days=3, indices 0..2 are past 3 days, index 3.. are today+next 6d)
     daily_raw = raw.get("daily") if isinstance(raw.get("daily"), dict) else {}
     d_dates = daily_raw.get("time") if isinstance(daily_raw.get("time"), list) else []
     d_max = daily_raw.get("temperature_2m_max") or []
@@ -215,13 +269,20 @@ def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
     d_prob = daily_raw.get("precipitation_probability_max") or []
     d_wind = daily_raw.get("wind_speed_10m_max") or []
     d_codes = daily_raw.get("weather_code") or []
+    d_et0 = daily_raw.get("et0_fao_evapotranspiration") or []
+
+    daily_start = 3 if len(d_dates) > 3 else 0
+    past_3_days_rain_mm = sum(
+        _finite_float(d_rain[i]) or 0.0
+        for i in range(min(daily_start, len(d_rain)))
+    )
 
     daily: list[dict[str, Any]] = []
-    for i, d in enumerate(d_dates[:7]):
+    for i in range(daily_start, min(len(d_dates), daily_start + 7)):
         code_i = _int_val(d_codes[i]) if i < len(d_codes) else None
         daily.append(
             {
-                "date": d,
+                "date": d_dates[i],
                 "temp_max_c": _finite_float(d_max[i]) if i < len(d_max) else None,
                 "temp_min_c": _finite_float(d_min[i]) if i < len(d_min) else None,
                 "precipitation_sum_mm": _finite_float(d_rain[i]) if i < len(d_rain) else None,
@@ -229,15 +290,33 @@ def normalize_open_meteo_payload(raw: Any) -> dict[str, Any]:
                     _finite_float(d_prob[i]) if i < len(d_prob) else None
                 ),
                 "wind_speed_max_kmh": _finite_float(d_wind[i]) if i < len(d_wind) else None,
+                "et0_mm": _finite_float(d_et0[i]) if i < len(d_et0) else None,
                 "condition": wmo_code_to_condition(code_i),
             }
         )
+
+    current["et0_today_mm"] = daily[0]["et0_mm"] if daily else None
+
+    # 7-day modelled soil moisture trend grouped by date
+    by_day: dict[str, list[float]] = {}
+    for idx, t in enumerate(h_times):
+        if not isinstance(t, str) or len(t) < 10:
+            continue
+        val = _finite_float(h_soil_moist[idx]) if idx < len(h_soil_moist) else None
+        if val is not None:
+            by_day.setdefault(t[:10], []).append(val * 100.0)
+    soil_moisture_trend = [
+        {"date": day, "moisture_pct": round(sum(vals) / len(vals), 1)}
+        for day, vals in list(by_day.items())[-7:]
+    ]
 
     return {
         "timezone": tz_name,
         "current": current,
         "hourly": hourly,
         "daily": daily,
+        "past_3_days_rain_mm": round(past_3_days_rain_mm, 1),
+        "soil_moisture_trend": soil_moisture_trend,
     }
 
 

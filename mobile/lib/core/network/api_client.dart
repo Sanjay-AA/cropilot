@@ -113,9 +113,24 @@ class ApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> patchJson(String path, Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> patchJson(path, Map<String, dynamic> body) async {
     final raw = await _send(
       () => _httpClient.patch(
+        _buildUri(path),
+        headers: _buildHeaders(hasBody: true),
+        body: jsonEncode(body),
+      ),
+    );
+    if (raw is Map<String, dynamic>) return raw;
+    throw const ApiException(
+      code: 'invalid_response',
+      message: 'Expected a JSON object from the server.',
+    );
+  }
+
+  Future<Map<String, dynamic>> putJson(String path, Map<String, dynamic> body) async {
+    final raw = await _send(
+      () => _httpClient.put(
         _buildUri(path),
         headers: _buildHeaders(hasBody: true),
         body: jsonEncode(body),

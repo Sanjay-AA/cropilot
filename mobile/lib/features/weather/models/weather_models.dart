@@ -29,6 +29,8 @@ class WeatherCurrent {
     this.humidityPct,
     this.precipitationMm,
     this.windSpeedKmh,
+    this.cloudCoverPct,
+    this.airQualityIndex,
     this.condition,
     this.observedAt,
   });
@@ -37,6 +39,8 @@ class WeatherCurrent {
   final double? humidityPct;
   final double? precipitationMm;
   final double? windSpeedKmh;
+  final double? cloudCoverPct;
+  final double? airQualityIndex;
   final String? condition;
   final String? observedAt;
 
@@ -46,6 +50,8 @@ class WeatherCurrent {
       humidityPct: asNullableDouble(json['humidity_pct']),
       precipitationMm: asNullableDouble(json['precipitation_mm']),
       windSpeedKmh: asNullableDouble(json['wind_speed_kmh']),
+      cloudCoverPct: asNullableDouble(json['cloud_cover_pct']),
+      airQualityIndex: asNullableDouble(json['air_quality_index']),
       condition: asNullableString(json['condition']),
       observedAt: asNullableString(json['observed_at']),
     );

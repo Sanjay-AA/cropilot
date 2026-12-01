@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../providers/weather_provider.dart';
 
@@ -21,6 +23,8 @@ class ClimateShieldScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final weatherAsync = ref.watch(weatherProvider);
     final alertsAsync = ref.watch(weatherAlertsProvider);
+    final farms = ref.watch(myFarmProvider).value?.farms ?? const [];
+    final selectedFarmId = ref.watch(selectedWeatherFarmIdProvider);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -46,6 +50,7 @@ class ClimateShieldScreen extends ConsumerWidget {
           final sourceBadge = weather.stale
               ? 'STALE · ${weather.source.toUpperCase()}'
               : weather.source.toUpperCase();
+          final next5Hours = weather.hourly.take(5).toList();
 
           return RefreshIndicator(
             color: AppColors.primary,
@@ -58,6 +63,34 @@ class ClimateShieldScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                // Farm selector at the top (Figma 287:1634)
+                if (farms.isNotEmpty) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: farms.map((farm) {
+                        final active = (selectedFarmId ?? farms.first.id) == farm.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(farm.name),
+                            selected: active,
+                            onSelected: (_) =>
+                                ref.read(selectedWeatherFarmIdProvider.notifier).select(farm.id),
+                            selectedColor: AppColors.primary,
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: active ? AppColors.white : AppColors.textPrimary,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+
                 // Source & freshness header
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -70,7 +103,8 @@ class ClimateShieldScreen extends ConsumerWidget {
                     ),
                     StatusPill(
                       label: sourceBadge,
-                      backgroundColor: weather.stale ? const Color(0xFFFFFBEB) : AppColors.primaryTint,
+                      backgroundColor:
+                          weather.stale ? const Color(0xFFFFFBEB) : AppColors.primaryTint,
                       textColor: weather.stale ? AppColors.amber : AppColors.primary,
                     ),
                   ],
@@ -143,23 +177,29 @@ class ClimateShieldScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  // Hourly 24h Forecast
+                  // Hourly Forecast (Next 5 hours per Figma 287:1634)
                   SectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Hourly Forecast (Next 24h)', style: textTheme.titleMedium),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Hourly Forecast', style: textTheme.titleMedium),
+                            Text('Next 5 hours', style: textTheme.bodySmall),
+                          ],
+                        ),
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(
                           height: 92,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
-                            itemCount: weather.hourly.length,
+                            itemCount: next5Hours.length,
                             separatorBuilder: (_, _) => const SizedBox(width: 8),
                             itemBuilder: (_, idx) {
-                              final h = weather.hourly[idx];
+                              final h = next5Hours[idx];
                               return Container(
-                                width: 68,
+                                width: 64,
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: AppColors.bgSoft,
@@ -170,13 +210,19 @@ class ClimateShieldScreen extends ConsumerWidget {
                                   children: [
                                     Text(
                                       _formatHour(h.time),
-                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     Text(
                                       h.temperatureC != null
                                           ? '${h.temperatureC!.toStringAsFixed(0)}°C'
                                           : '--',
-                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                     Text(
                                       h.precipitationProbabilityPct != null
@@ -195,14 +241,30 @@ class ClimateShieldScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  // 7-Day Forecast
+                  // 7-Day Forecast with View Full Forecast button
                   SectionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('7-Day Forecast', style: textTheme.titleMedium),
-                        const SizedBox(height: AppSpacing.sm),
-                        for (final d in weather.daily)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('7-Day Forecast', style: textTheme.titleMedium),
+                            TextButton(
+                              onPressed: () =>
+                                  context.push('/climate-shield/forecast', extra: weather),
+                              child: const Text(
+                                'View Full Forecast',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        for (final d in weather.daily.take(4))
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             child: Row(
@@ -217,7 +279,10 @@ class ClimateShieldScreen extends ConsumerWidget {
                                 Expanded(
                                   child: Text(
                                     d.condition ?? '',
-                                    style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textMuted,
+                                    ),
                                   ),
                                 ),
                                 Text(

@@ -3,21 +3,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../models/weather_models.dart';
 
+class SelectedWeatherFarmNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? farmId) {
+    state = farmId;
+  }
+}
+
+final selectedWeatherFarmIdProvider =
+    NotifierProvider<SelectedWeatherFarmNotifier, String?>(
+  SelectedWeatherFarmNotifier.new,
+);
+
 class WeatherNotifier extends AsyncNotifier<WeatherPayload> {
   @override
   Future<WeatherPayload> build() async {
-    return _fetchWeather();
+    final farmId = ref.watch(selectedWeatherFarmIdProvider);
+    return _fetchWeather(farmId);
   }
 
-  Future<WeatherPayload> _fetchWeather() async {
+  Future<WeatherPayload> _fetchWeather(String? farmId) async {
     final api = ref.read(apiClientProvider);
-    final json = await api.getJson('/api/v1/weather');
+    final query = (farmId != null && farmId.isNotEmpty) ? '?farm_id=$farmId' : '';
+    final json = await api.getJson('/api/v1/weather$query');
     return WeatherPayload.fromJson(json);
   }
 
   Future<void> refresh() async {
+    final farmId = ref.read(selectedWeatherFarmIdProvider);
     state = const AsyncLoading();
-    state = await AsyncValue.guard(_fetchWeather);
+    state = await AsyncValue.guard(() => _fetchWeather(farmId));
   }
 }
 
@@ -28,18 +45,21 @@ final weatherProvider = AsyncNotifierProvider<WeatherNotifier, WeatherPayload>(
 class WeatherAlertsNotifier extends AsyncNotifier<WeatherAlertsPayload> {
   @override
   Future<WeatherAlertsPayload> build() async {
-    return _fetchAlerts();
+    final farmId = ref.watch(selectedWeatherFarmIdProvider);
+    return _fetchAlerts(farmId);
   }
 
-  Future<WeatherAlertsPayload> _fetchAlerts() async {
+  Future<WeatherAlertsPayload> _fetchAlerts(String? farmId) async {
     final api = ref.read(apiClientProvider);
-    final json = await api.getJson('/api/v1/weather/alerts');
+    final query = (farmId != null && farmId.isNotEmpty) ? '?farm_id=$farmId' : '';
+    final json = await api.getJson('/api/v1/weather/alerts$query');
     return WeatherAlertsPayload.fromJson(json);
   }
 
   Future<void> refresh() async {
+    final farmId = ref.read(selectedWeatherFarmIdProvider);
     state = const AsyncLoading();
-    state = await AsyncValue.guard(_fetchAlerts);
+    state = await AsyncValue.guard(() => _fetchAlerts(farmId));
   }
 
   Future<void> dismissAlert(String alertKey) async {
