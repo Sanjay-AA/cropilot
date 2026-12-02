@@ -33,6 +33,12 @@ SYSTEM_INSTRUCTION = (
     "or 'Should I irrigate?'), clearly state what is missing instead of guessing."
 )
 
+SPOKEN_STYLE_INSTRUCTION = (
+    "SPOKEN RESPONSE STYLE: Reply in 2 to 4 short, plain sentences suitable for "
+    "text-to-speech. Use NO markdown, NO bullet points, NO numbered lists, and NO asterisks. "
+    "Do not repeat disclaimers (the app shows 'AI-suggested, not a confirmed diagnosis' on screen)."
+)
+
 
 def wants_image_reinspection(message: str) -> bool:
     """Return True only when the farmer explicitly asks to look at the scan photo again."""
@@ -294,6 +300,7 @@ class GeminiChatService:
         history: list[dict[str, Any]],
         image_bytes: bytes | None = None,
         image_mime_type: str = "image/jpeg",
+        response_style: str = "default",
     ) -> str:
         if not self._api_key or self._api_key == "your-gemini-api-key":
             raise HTTPException(
@@ -321,10 +328,12 @@ class GeminiChatService:
         contents.append(types.Content(role="user", parts=user_parts))
 
         system_text = f"{SYSTEM_INSTRUCTION}\n\n{farm_context}"
+        if response_style == "spoken":
+            system_text = f"{system_text}\n\n{SPOKEN_STYLE_INSTRUCTION}"
         config = types.GenerateContentConfig(
             system_instruction=system_text,
             temperature=0.4,
-            max_output_tokens=600,
+            max_output_tokens=250 if response_style == "spoken" else 600,
         )
 
         def _call_sync() -> str:

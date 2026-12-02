@@ -108,6 +108,7 @@ class FakeGeminiService:
         history: list[dict[str, Any]],
         image_bytes: bytes | None = None,
         image_mime_type: str = "image/jpeg",
+        response_style: str = "default",
     ) -> str:
         self.last_call = {
             "user_message": user_message,
@@ -115,6 +116,7 @@ class FakeGeminiService:
             "history": history,
             "image_bytes": image_bytes,
             "image_mime_type": image_mime_type,
+            "response_style": response_style,
         }
         if self.error is not None:
             raise self.error
@@ -421,5 +423,25 @@ def test_farmbrain_stale_weather_is_labelled() -> None:
         assert "Weather Context: source=cached" in ctx
         assert "stale=True" in ctx
         assert "Weather is cached/stale" in ctx
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_farmbrain_chat_spoken_response_style() -> None:
+    db = FakeSupabaseForChat(has_farm=True)
+    gemini = FakeGeminiService(reply="Water your Tomato plot today.")
+
+    app.dependency_overrides[get_current_user] = _fake_user
+    app.dependency_overrides[get_supabase_client] = lambda: db
+    app.dependency_overrides[get_gemini_service] = lambda: gemini
+    client = TestClient(app)
+
+    try:
+        res = client.post(
+            "/api/v1/farmbrain/chat",
+            json={"message": "Should I irrigate today?", "response_style": "spoken"},
+        )
+        assert res.status_code == 200
+        assert gemini.last_call["response_style"] == "spoken"
     finally:
         app.dependency_overrides.clear()

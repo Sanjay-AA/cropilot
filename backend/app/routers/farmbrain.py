@@ -279,6 +279,7 @@ async def chat_with_farmbrain(
         history=history,
         image_bytes=image_bytes,
         image_mime_type=image_mime_type,
+        response_style=payload.response_style,
     )
 
     # Persist both user message and assistant reply in chat_messages.

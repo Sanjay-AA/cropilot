@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -75,6 +76,7 @@ class FarmBrainChatRequest(BaseModel):
     conversation_id: str | None = Field(default=None, max_length=64)
     scan_id: str | None = Field(default=None, max_length=64)
     farm_id: str | None = Field(default=None, max_length=64)
+    response_style: Literal["default", "spoken"] = "default"
 
 
 class FarmBrainChatResponse(BaseModel):

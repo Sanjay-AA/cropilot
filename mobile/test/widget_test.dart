@@ -11,6 +11,7 @@ import 'package:cropilot/features/crop_doctor/screens/crop_doctor_screen.dart';
 import 'package:cropilot/features/crop_doctor/screens/scan_result_screen.dart';
 import 'package:cropilot/features/farmbrain/providers/farmbrain_provider.dart';
 import 'package:cropilot/features/farmbrain/screens/farmbrain_screen.dart';
+import 'package:cropilot/features/farmbrain/services/voice_service.dart';
 import 'package:cropilot/features/irrigation/models/irrigation_models.dart';
 import 'package:cropilot/features/irrigation/screens/neuro_irrigation_screen.dart';
 import 'package:cropilot/features/my_farm/models/farm_models.dart';
@@ -342,7 +343,8 @@ void main() {
       expect(find.text('How is my tomato crop?'), findsOneWidget);
       expect(find.textContaining('Watering tip:'), findsOneWidget);
       expect(find.textContaining('**'), findsNothing);
-      expect(find.text('Source: GEMINI'), findsOneWidget);
+      expect(find.textContaining('Source: GEMINI'), findsOneWidget);
+      expect(find.textContaining('AI-suggested, not a confirmed diagnosis'), findsOneWidget);
     });
 
     testWidgets('shows AI is busy, try again and Retry on rate limit', (tester) async {
@@ -377,6 +379,8 @@ void main() {
         ),
       );
 
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Irrigation'));
       await tester.pumpAndSettle();
@@ -933,4 +937,99 @@ void main() {
       expect(find.text('DEMO MODE. Simulated data, not real sensors'), findsNothing);
     });
   });
+
+  group('Voice additions', () {
+    test('prepareSpeechText strips markdown and repeated disclaimer', () {
+      const raw = '**Water today**. AI-suggested, not a confirmed diagnosis. Check *soil*.';
+      expect(prepareSpeechText(raw), 'Water today . Check soil .');
+    });
+
+    testWidgets('FarmBrainScreen shows EN/TA/HI chips and sends response_style=spoken on voice',
+        (tester) async {
+      String? capturedResponseStyle;
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/farmbrain/chat') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          capturedResponseStyle = body['response_style'] as String?;
+          return http.Response(
+            jsonEncode({
+              'reply': 'Water your Tomato plot lightly this evening.',
+              'conversation_id': 'c-voice',
+              'source': 'gemini',
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode([]), 200);
+      });
+
+      final fakeVoice = _FakeVoiceService();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+            voiceServiceProvider.overrideWithValue(fakeVoice),
+            apiClientProvider.overrideWithValue(
+              ApiClient(
+                baseUrl: 'https://api.example.com',
+                getAccessToken: () => 'jwt',
+                httpClient: mockHttp,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(body: FarmBrainScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('TA'), findsOneWidget);
+      expect(find.text('HI'), findsOneWidget);
+      expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pumpAndSettle();
+
+      expect(capturedResponseStyle, 'spoken');
+      expect(fakeVoice.spokenTexts, ['Water your Tomato plot lightly this evening.']);
+    });
+  });
+}
+
+class _FakeVoiceService extends VoiceService {
+  final List<String> spokenTexts = [];
+
+  @override
+  Future<Map<VoiceLanguage, VoiceLanguageStatus>> checkLanguageAvailability() async {
+    return {
+      for (final lang in VoiceLanguage.values)
+        lang: const VoiceLanguageStatus(sttAvailable: true, ttsAvailable: true),
+    };
+  }
+
+  @override
+  Future<bool> startListening({
+    required VoiceLanguage language,
+    required ValueChanged<String> onPartialOrFinal,
+    required VoidCallback onDone,
+  }) async {
+    onPartialOrFinal('Should I irrigate today?');
+    onDone();
+    return true;
+  }
+
+  @override
+  Future<void> stopListening() async {}
+
+  @override
+  Future<void> speak(String rawText, {required VoiceLanguage language}) async {
+    spokenTexts.add(prepareSpeechText(rawText));
+  }
+
+  @override
+  Future<void> stopSpeaking() async {}
 }

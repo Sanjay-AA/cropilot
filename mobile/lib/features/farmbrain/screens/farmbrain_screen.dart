@@ -8,6 +8,7 @@ import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/chat_models.dart';
 import '../providers/farmbrain_provider.dart';
+import '../services/voice_service.dart';
 import '../widgets/markdown_message_text.dart';
 
 class FarmBrainScreen extends ConsumerStatefulWidget {
@@ -20,6 +21,25 @@ class FarmBrainScreen extends ConsumerStatefulWidget {
 class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
+
+  late final VoiceService _voiceService;
+  VoiceLanguage _voiceLang = VoiceLanguage.enIn;
+  bool _isListening = false;
+  bool _isSpeaking = false;
+  String? _voiceNotice;
+  Map<VoiceLanguage, VoiceLanguageStatus> _langAvailability = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _voiceService = ref.read(voiceServiceProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final avail = await _voiceService.checkLanguageAvailability();
+      if (mounted) {
+        setState(() => _langAvailability = avail);
+      }
+    });
+  }
 
   List<({String title, String prompt, IconData icon})> _buildSuggestions({
     required bool hasFarm,
@@ -65,18 +85,22 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
 
   @override
   void dispose() {
+    _voiceService.stopListening();
+    _voiceService.stopSpeaking();
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _send([String? overrideText]) {
+  Future<void> _send([String? overrideText, String responseStyle = 'default']) async {
     final text = (overrideText ?? _inputController.text).trim();
     if (text.isEmpty) return;
     if (overrideText == null) {
       _inputController.clear();
     }
-    ref.read(farmBrainProvider.notifier).sendMessage(text);
+    final reply = await ref
+        .read(farmBrainProvider.notifier)
+        .sendMessage(text, responseStyle: responseStyle);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -86,6 +110,52 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
         );
       }
     });
+    if (responseStyle == 'spoken' && reply != null && reply.isNotEmpty && mounted) {
+      setState(() => _isSpeaking = true);
+      await ref.read(voiceServiceProvider).speak(reply, language: _voiceLang);
+      if (mounted) setState(() => _isSpeaking = false);
+    }
+  }
+
+  Future<void> _toggleVoiceInput() async {
+    final voice = ref.read(voiceServiceProvider);
+    if (_isListening) {
+      await voice.stopListening();
+      if (mounted) setState(() => _isListening = false);
+      final spoken = _inputController.text.trim();
+      if (spoken.isNotEmpty) {
+        await _send(null, 'spoken');
+      }
+      return;
+    }
+
+    setState(() {
+      _voiceNotice = null;
+      _isListening = true;
+    });
+    final started = await voice.startListening(
+      language: _voiceLang,
+      onPartialOrFinal: (words) {
+        if (!mounted) return;
+        _inputController.text = words;
+        _inputController.selection = TextSelection.collapsed(offset: words.length);
+      },
+      onDone: () {
+        if (!mounted || !_isListening) return;
+        setState(() => _isListening = false);
+        final spoken = _inputController.text.trim();
+        if (spoken.isNotEmpty) {
+          _send(null, 'spoken');
+        }
+      },
+    );
+
+    if (!started && mounted) {
+      setState(() {
+        _isListening = false;
+        _voiceNotice = 'Speech recognition unavailable for ${_voiceLang.displayName} on this device.';
+      });
+    }
   }
 
   @override
@@ -357,7 +427,19 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
                 (chatState.sendError != null ? 1 : 0),
             itemBuilder: (context, index) {
               if (index < chatState.messages.length) {
-                return _MessageBubble(message: chatState.messages[index]);
+                final msg = chatState.messages[index];
+                return _MessageBubble(
+                  message: msg,
+                  onSpeak: msg.isUser
+                      ? null
+                      : () async {
+                          setState(() => _isSpeaking = true);
+                          await ref
+                              .read(voiceServiceProvider)
+                              .speak(msg.content, language: _voiceLang);
+                          if (mounted) setState(() => _isSpeaking = false);
+                        },
+                );
               }
               if (chatState.isSending && index == chatState.messages.length) {
                 return const _TypingIndicatorBubble();
@@ -381,6 +463,9 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
   Widget _buildInputBar({required String hint, required FarmBrainState chatState}) {
     final isSending = chatState.isSending;
     final hasAttachedScan = chatState.attachedScanId != null;
+    final status = _langAvailability[_voiceLang];
+    final sttMissing = status != null && !status.sttAvailable;
+    final ttsMissing = status != null && !status.ttsAvailable;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 8, AppSpacing.lg, 12),
@@ -392,6 +477,53 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Voice language selector (EN / TA / HI)
+          Row(
+            children: [
+              for (final lang in VoiceLanguage.values) ...[
+                ChoiceChip(
+                  label: Text(lang.shortLabel),
+                  selected: _voiceLang == lang,
+                  onSelected: isSending
+                      ? null
+                      : (_) => setState(() {
+                            _voiceLang = lang;
+                            _voiceNotice = null;
+                          }),
+                  visualDensity: VisualDensity.compact,
+                  selectedColor: AppColors.primary,
+                  labelStyle: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: _voiceLang == lang ? AppColors.white : AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              const Spacer(),
+              if (_isSpeaking)
+                TextButton.icon(
+                  onPressed: () async {
+                    await ref.read(voiceServiceProvider).stopSpeaking();
+                    if (mounted) setState(() => _isSpeaking = false);
+                  },
+                  icon: const Icon(Icons.volume_off_rounded, size: 15, color: AppColors.error),
+                  label: const Text(
+                    'Stop voice',
+                    style: TextStyle(fontSize: 11, color: AppColors.error),
+                  ),
+                ),
+            ],
+          ),
+          if (_voiceNotice != null || sttMissing || ttsMissing)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                _voiceNotice ??
+                    '${_voiceLang.displayName}: ${sttMissing ? 'speech recognition unavailable' : ''}${sttMissing && ttsMissing ? ' · ' : ''}${ttsMissing ? 'voice playback unavailable' : ''} on this device.',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+              ),
+            ),
           if (hasAttachedScan) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -417,48 +549,75 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
             ),
           ],
           Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _inputController,
-              enabled: !isSending,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              decoration: InputDecoration(
-                hintText: hint,
-                prefixIcon: const Icon(Icons.auto_awesome_outlined, size: 18, color: AppColors.primary),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: AppColors.borderInput),
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _inputController,
+                  enabled: !isSending,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  decoration: InputDecoration(
+                    hintText: _isListening
+                        ? 'Listening (${_voiceLang.displayName})...'
+                        : hint,
+                    prefixIcon: const Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderSide: const BorderSide(color: AppColors.borderInput),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderSide: const BorderSide(color: AppColors.borderInput),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: AppColors.borderInput),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: isSending ? null : () => _send(),
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: isSending ? AppColors.textLight : AppColors.primary,
-                shape: BoxShape.circle,
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: isSending ? null : _toggleVoiceInput,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: _isListening ? AppColors.error : AppColors.primaryTint,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: _isListening ? AppColors.error : AppColors.primaryBorder,
+                    ),
+                  ),
+                  child: Icon(
+                    _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                    color: _isListening ? AppColors.white : AppColors.primaryDark,
+                    size: 20,
+                  ),
+                ),
               ),
-              child: const Icon(Icons.send_rounded, color: AppColors.white, size: 19),
-            ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: isSending ? null : () => _send(),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: isSending ? AppColors.textLight : AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.send_rounded, color: AppColors.white, size: 19),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
         ],
       ),
     );
@@ -501,9 +660,10 @@ class _ContextPill extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({required this.message, this.onSpeak});
 
   final ChatMessage message;
+  final VoidCallback? onSpeak;
 
   @override
   Widget build(BuildContext context) {
@@ -545,15 +705,25 @@ class _MessageBubble extends StatelessWidget {
               children: [
                 const Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.primary),
                 const SizedBox(width: 6),
-                Text(
-                  'Source: ${(message.sourceLabel ?? 'gemini').toUpperCase()}',
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: AppColors.textMuted,
+                Expanded(
+                  child: Text(
+                    'Source: ${(message.sourceLabel ?? 'gemini').toUpperCase()} · AI-suggested, not a confirmed diagnosis',
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
+                if (onSpeak != null)
+                  IconButton(
+                    tooltip: 'Read aloud',
+                    onPressed: onSpeak,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: const Icon(Icons.volume_up_outlined, size: 16, color: AppColors.primary),
+                  ),
               ],
             ),
             const SizedBox(height: 8),

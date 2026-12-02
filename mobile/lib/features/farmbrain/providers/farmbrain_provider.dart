@@ -125,12 +125,15 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
     state = AsyncData(current.copyWith(clearPrefilledDraft: true));
   }
 
-  Future<void> sendMessage(String rawText) async {
+  Future<String?> sendMessage(
+    String rawText, {
+    String responseStyle = 'default',
+  }) async {
     final text = rawText.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) return null;
 
     final current = state.value ?? const FarmBrainState(messages: []);
-    if (current.isSending) return;
+    if (current.isSending) return null;
 
     final optimisticUser = ChatMessage(
       id: 'local-${DateTime.now().millisecondsSinceEpoch}',
@@ -149,24 +152,25 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
       ),
     );
 
-    await _dispatchChat(
+    return _dispatchChat(
       text,
       updatedMessages,
       current.conversationId,
       scanId: current.attachedScanId,
       attachedScanDate: current.attachedScanDate,
+      responseStyle: responseStyle,
     );
   }
 
-  Future<void> retryLastMessage() async {
+  Future<String?> retryLastMessage() async {
     final current = state.value;
     final prompt = current?.failedPrompt;
-    if (current == null || prompt == null || current.isSending) return;
+    if (current == null || prompt == null || current.isSending) return null;
 
     state = AsyncData(
       current.copyWith(isSending: true, clearError: true),
     );
-    await _dispatchChat(
+    return _dispatchChat(
       prompt,
       current.messages,
       current.conversationId,
@@ -175,12 +179,13 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
     );
   }
 
-  Future<void> _dispatchChat(
+  Future<String?> _dispatchChat(
     String prompt,
     List<ChatMessage> messagesWithUser,
     String? conversationId, {
     String? scanId,
     String? attachedScanDate,
+    String responseStyle = 'default',
   }) async {
     try {
       final api = ref.read(apiClientProvider);
@@ -193,6 +198,7 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
             'conversation_id': conversationId,
           if (scanId != null && scanId.isNotEmpty) 'scan_id': scanId,
           if (farmId != null && farmId.isNotEmpty) 'farm_id': farmId,
+          if (responseStyle != 'default') 'response_style': responseStyle,
         },
         // Backend Gemini timeout is 20s; allow 25s so clean error JSON arrives.
         timeoutOverride: const Duration(seconds: 25),
@@ -215,6 +221,7 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
           attachedScanDate: attachedScanDate,
         ),
       );
+      return reply.reply;
     } on ApiException catch (e) {
       final friendly = e.code == 'gemini_rate_limit' || e.statusCode == 429
           ? 'AI is busy, try again'
@@ -230,6 +237,7 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
           attachedScanDate: attachedScanDate,
         ),
       );
+      return null;
     } catch (_) {
       state = AsyncData(
         FarmBrainState(
@@ -242,6 +250,7 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
           attachedScanDate: attachedScanDate,
         ),
       );
+      return null;
     }
   }
 }
