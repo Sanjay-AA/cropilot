@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app import weather_thresholds as thresholds
 from app.auth import AuthenticatedUser, get_current_user
+from app.services.demo_service import build_demo_weather, table_name
 from app.services.weather_service import (
     OpenMeteoClient,
     WeatherCache,
@@ -26,7 +27,12 @@ async def _resolve_user_farm(
     params: dict[str, str] = {"select": "*", "order": "created_at.desc", "limit": "1"}
     if farm_id:
         params["id"] = f"eq.{farm_id}"
-    rows = await db.request("GET", "farms", access_token=user.access_token, params=params)
+    rows = await db.request(
+        "GET",
+        table_name(user, "farms"),
+        access_token=user.access_token,
+        params=params,
+    )
     return rows[0] if rows else None
 
 
@@ -87,12 +93,15 @@ async def get_weather(
             "daily": [],
         }
 
-    weather = await get_weather_with_cache(
-        latitude=float(lat),
-        longitude=float(lon),
-        provider=provider,
-        cache=cache,
-    )
+    if user.is_demo:
+        weather = build_demo_weather(str(farm.get("scenario") or "normal"))
+    else:
+        weather = await get_weather_with_cache(
+            latitude=float(lat),
+            longitude=float(lon),
+            provider=provider,
+            cache=cache,
+        )
     return {
         "has_farm": True,
         "has_coordinates": True,
@@ -120,6 +129,15 @@ async def get_weather_alerts(
             "alerts": [],
         }
 
+    if user.is_demo:
+        return {
+            "source": "Demo",
+            "stale": False,
+            "fetched_at": None,
+            "threshold_notice": thresholds.THRESHOLD_NOTICE,
+            "alerts": [],
+        }
+
     lat = farm.get("latitude")
     lon = farm.get("longitude")
     if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
@@ -130,12 +148,15 @@ async def get_weather_alerts(
             "alerts": [],
         }
 
-    weather = await get_weather_with_cache(
-        latitude=float(lat),
-        longitude=float(lon),
-        provider=provider,
-        cache=cache,
-    )
+    if user.is_demo:
+        weather = build_demo_weather(str(farm.get("scenario") or "normal"))
+    else:
+        weather = await get_weather_with_cache(
+            latitude=float(lat),
+            longitude=float(lon),
+            provider=provider,
+            cache=cache,
+        )
     raw_alerts = evaluate_weather_alerts(weather, farm_id=str(farm.get("id", "")))
 
     dismissed_rows = await db.request(

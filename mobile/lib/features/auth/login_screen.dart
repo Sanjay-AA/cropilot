@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_provider.dart';
+import '../../core/auth/demo_provider.dart';
 import '../../core/theme/app_theme.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -165,9 +166,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton.icon(
+                    onPressed: (_isLoading || ref.watch(demoProvider).isBusy)
+                        ? null
+                        : () async {
+                            final ok = await ref.read(demoProvider.notifier).enterDemo();
+                            if (!ok && mounted) {
+                              setState(() {
+                                _errorMessage =
+                                    ref.read(demoProvider).errorMessage ?? 'Demo unavailable.';
+                              });
+                            }
+                          },
+                    icon: const Icon(Icons.science_outlined, size: 18),
+                    label: Text(
+                      ref.watch(demoProvider).isBusy ? 'Starting demo...' : 'Try demo',
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text("Don't have an account?", style: textTheme.bodyMedium),
                       TextButton(

@@ -78,6 +78,7 @@ String formatWeatherTime(String? iso) {
 String formatWeatherSourceBadge(WeatherPayload weather) {
   final timeStr = formatWeatherTime(weather.fetchedAt);
   final suffix = timeStr.isNotEmpty ? ' · $timeStr' : '';
+  if (weather.source.toLowerCase() == 'demo') return 'Demo';
   if (weather.source == 'unavailable') return 'Unavailable';
   if (weather.stale) return 'Stale · Cached$suffix';
   if (weather.source == 'cached') return 'Cached$suffix';

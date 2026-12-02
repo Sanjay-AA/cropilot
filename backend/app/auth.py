@@ -30,6 +30,7 @@ class AuthenticatedUser:
     role: str | None
     access_token: str
     claims: dict[str, Any]
+    is_demo: bool = False
 
 
 def _unauthorized(message: str, code: str = "unauthorized") -> HTTPException:
@@ -155,10 +156,17 @@ def get_current_user(
     if not subject:
         raise _unauthorized("Token is missing subject (sub)", code="invalid_token")
 
+    email = claims.get("email")
+    is_demo = bool(claims.get("is_demo")) or (
+        isinstance(email, str)
+        and bool(settings.demo_user_email)
+        and email.strip().lower() == settings.demo_user_email.strip().lower()
+    )
     return AuthenticatedUser(
         user_id=str(subject),
-        email=claims.get("email"),
+        email=email,
         role=claims.get("role"),
         access_token=credentials.credentials,
         claims=claims,
+        is_demo=is_demo,
     )

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../crop_doctor/screens/crop_doctor_screen.dart';
+import '../farmbrain/providers/farmbrain_provider.dart';
 import '../farmbrain/screens/farmbrain_screen.dart';
 import '../my_farm/screens/my_farm_overview_screen.dart';
 import '../weather/screens/home_screen.dart';
@@ -18,12 +19,21 @@ class MainShellScreen extends ConsumerStatefulWidget {
 }
 
 class _MainShellScreenState extends ConsumerState<MainShellScreen> {
-  late int _currentIndex = widget.initialIndex;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialIndex != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(shellTabIndexProvider.notifier).setTab(widget.initialIndex);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final currentIndex = ref.watch(shellTabIndexProvider);
     final pages = <Widget>[
-      HomeScreen(onSwitchTab: (index) => setState(() => _currentIndex = index)),
+      HomeScreen(onSwitchTab: (index) => ref.read(shellTabIndexProvider.notifier).setTab(index)),
       const CropDoctorScreen(),
       const FarmBrainScreen(),
       const MyFarmOverviewScreen(),
@@ -31,7 +41,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
 
     return Scaffold(
       body: IndexedStack(
-        index: _currentIndex,
+        index: currentIndex,
         children: pages,
       ),
       bottomNavigationBar: Container(
@@ -40,8 +50,8 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
           border: Border(top: BorderSide(color: AppColors.border)),
         ),
         child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
+          currentIndex: currentIndex,
+          onTap: (index) => ref.read(shellTabIndexProvider.notifier).setTab(index),
           type: BottomNavigationBarType.fixed,
           backgroundColor: AppColors.white,
           elevation: 0,

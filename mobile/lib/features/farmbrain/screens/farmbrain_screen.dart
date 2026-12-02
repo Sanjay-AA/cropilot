@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../crop_doctor/providers/crop_doctor_provider.dart';
 import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/chat_models.dart';
@@ -20,38 +21,47 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
 
-  static const _suggestions = [
-    (
-      title: 'Irrigation',
-      prompt: 'How should I plan irrigation for my crop stage?',
-      icon: Icons.water_drop_outlined,
-    ),
-    (
-      title: 'Soil Care',
-      prompt: 'How can I improve soil moisture retention?',
-      icon: Icons.landscape_outlined,
-    ),
-    (
-      title: 'Crop Health',
-      prompt: 'What signs of stress should I watch for in my crop?',
-      icon: Icons.eco_outlined,
-    ),
-    (
-      title: 'Crop Guidance',
-      prompt: 'What care does my crop need at its current growth stage?',
-      icon: Icons.spa_outlined,
-    ),
-    (
-      title: 'Pest Prevention',
-      prompt: 'What preventive hygiene practices reduce pests?',
-      icon: Icons.shield_outlined,
-    ),
-    (
-      title: 'Farm Insights',
-      prompt: 'Review my registered farm and plots.',
-      icon: Icons.agriculture_outlined,
-    ),
-  ];
+  List<({String title, String prompt, IconData icon})> _buildSuggestions({
+    required bool hasFarm,
+    required bool hasScan,
+  }) {
+    return [
+      if (hasScan)
+        (
+          title: 'Latest Scan',
+          prompt: 'Explain my latest scan',
+          icon: Icons.document_scanner_outlined,
+        ),
+      (
+        title: 'Spray Safety',
+        prompt: 'Is it safe to spray today?',
+        icon: Icons.air_rounded,
+      ),
+      (
+        title: 'Irrigation',
+        prompt: hasFarm
+            ? 'Should I irrigate today?'
+            : 'How should I plan irrigation for my crop stage?',
+        icon: Icons.water_drop_outlined,
+      ),
+      (
+        title: 'Soil Care',
+        prompt: 'How can I improve soil moisture retention?',
+        icon: Icons.landscape_outlined,
+      ),
+      (
+        title: 'Crop Health',
+        prompt: 'What signs of stress should I watch for in my crop?',
+        icon: Icons.eco_outlined,
+      ),
+      if (!hasScan)
+        (
+          title: 'Pest Prevention',
+          prompt: 'What preventive hygiene practices reduce pests?',
+          icon: Icons.shield_outlined,
+        ),
+    ];
+  }
 
   @override
   void dispose() {
@@ -82,8 +92,19 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
   Widget build(BuildContext context) {
     final chatAsync = ref.watch(farmBrainProvider);
     final farmState = ref.watch(myFarmProvider).value;
+    final scans = ref.watch(cropDoctorProvider).value ?? const [];
     final farm = farmState?.primaryFarm;
     final plots = farmState?.plots ?? const [];
+
+    final draft = chatAsync.value?.prefilledDraft;
+    if (draft != null && draft.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _inputController.text = draft;
+        _inputController.selection = TextSelection.collapsed(offset: draft.length);
+        ref.read(farmBrainProvider.notifier).consumePrefilledDraft();
+      });
+    }
 
     final contextSubtitle = farm == null
         ? 'No farm registered yet'
@@ -110,8 +131,10 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
           );
         },
         data: (chatState) {
+          final hasScan = scans.isNotEmpty || chatState.attachedScanId != null;
+          final suggestions = _buildSuggestions(hasFarm: farm != null, hasScan: hasScan);
           if (chatState.messages.isEmpty) {
-            return _buildWelcomeView(context, contextSubtitle, chatState);
+            return _buildWelcomeView(context, contextSubtitle, chatState, suggestions);
           }
           return _buildConversationView(context, contextSubtitle, chatState);
         },
@@ -123,6 +146,7 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
     BuildContext context,
     String contextSubtitle,
     FarmBrainState chatState,
+    List<({String title, String prompt, IconData icon})> suggestions,
   ) {
     final textTheme = Theme.of(context).textTheme;
 
@@ -223,7 +247,7 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: _suggestions.length,
+                itemCount: suggestions.length,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   mainAxisSpacing: 10,
@@ -231,7 +255,7 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
                   childAspectRatio: 1.55,
                 ),
                 itemBuilder: (context, index) {
-                  final item = _suggestions[index];
+                  final item = suggestions[index];
                   return InkWell(
                     onTap: () => _send(item.prompt),
                     borderRadius: BorderRadius.circular(AppRadii.xl),
@@ -267,7 +291,7 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
         ),
         _buildInputBar(
           hint: 'Ask FarmBrain anything...',
-          isSending: chatState.isSending,
+          chatState: chatState,
         ),
       ],
     );
@@ -348,20 +372,51 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
 
         _buildInputBar(
           hint: 'Continue your conversation...',
-          isSending: chatState.isSending,
+          chatState: chatState,
         ),
       ],
     );
   }
 
-  Widget _buildInputBar({required String hint, required bool isSending}) {
+  Widget _buildInputBar({required String hint, required FarmBrainState chatState}) {
+    final isSending = chatState.isSending;
+    final hasAttachedScan = chatState.attachedScanId != null;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 8, AppSpacing.lg, 12),
       decoration: const BoxDecoration(
         color: AppColors.bgApp,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasAttachedScan) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InputChip(
+                avatar: const Icon(
+                  Icons.document_scanner_outlined,
+                  size: 16,
+                  color: AppColors.primaryDark,
+                ),
+                label: Text(
+                  'Discussing scan from ${chatState.attachedScanDate ?? 'recent'}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                backgroundColor: AppColors.primaryTint,
+                side: const BorderSide(color: AppColors.primaryBorder),
+                deleteIcon: const Icon(Icons.close_rounded, size: 16, color: AppColors.primaryDark),
+                onDeleted: () => ref.read(farmBrainProvider.notifier).clearAttachedScan(),
+              ),
+            ),
+          ],
+          Row(
         children: [
           Expanded(
             child: TextField(
@@ -402,6 +457,8 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
               child: const Icon(Icons.send_rounded, color: AppColors.white, size: 19),
             ),
           ),
+        ],
+      ),
         ],
       ),
     );

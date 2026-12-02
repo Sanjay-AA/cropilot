@@ -2,7 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../my_farm/providers/my_farm_provider.dart';
 import '../models/chat_models.dart';
+
+class ShellTabNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void setTab(int index) => state = index;
+}
+
+final shellTabIndexProvider = NotifierProvider<ShellTabNotifier, int>(
+  ShellTabNotifier.new,
+);
 
 class FarmBrainState {
   const FarmBrainState({
@@ -11,6 +23,9 @@ class FarmBrainState {
     this.isSending = false,
     this.sendError,
     this.failedPrompt,
+    this.attachedScanId,
+    this.attachedScanDate,
+    this.prefilledDraft,
   });
 
   final List<ChatMessage> messages;
@@ -18,6 +33,9 @@ class FarmBrainState {
   final bool isSending;
   final String? sendError;
   final String? failedPrompt;
+  final String? attachedScanId;
+  final String? attachedScanDate;
+  final String? prefilledDraft;
 
   FarmBrainState copyWith({
     List<ChatMessage>? messages,
@@ -25,8 +43,13 @@ class FarmBrainState {
     bool? isSending,
     String? sendError,
     String? failedPrompt,
+    String? attachedScanId,
+    String? attachedScanDate,
+    String? prefilledDraft,
     bool clearError = false,
     bool clearConversation = false,
+    bool clearAttachedScan = false,
+    bool clearPrefilledDraft = false,
   }) {
     return FarmBrainState(
       messages: messages ?? this.messages,
@@ -34,6 +57,9 @@ class FarmBrainState {
       isSending: isSending ?? this.isSending,
       sendError: clearError ? null : (sendError ?? this.sendError),
       failedPrompt: clearError ? null : (failedPrompt ?? this.failedPrompt),
+      attachedScanId: clearAttachedScan ? null : (attachedScanId ?? this.attachedScanId),
+      attachedScanDate: clearAttachedScan ? null : (attachedScanDate ?? this.attachedScanDate),
+      prefilledDraft: clearPrefilledDraft ? null : (prefilledDraft ?? this.prefilledDraft),
     );
   }
 }
@@ -72,6 +98,33 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
     );
   }
 
+  void attachScanContext({
+    required String scanId,
+    required String scanDate,
+    required String prefillMessage,
+  }) {
+    final current = state.value ?? const FarmBrainState(messages: []);
+    state = AsyncData(
+      current.copyWith(
+        attachedScanId: scanId,
+        attachedScanDate: scanDate,
+        prefilledDraft: prefillMessage,
+      ),
+    );
+  }
+
+  void clearAttachedScan() {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(current.copyWith(clearAttachedScan: true));
+  }
+
+  void consumePrefilledDraft() {
+    final current = state.value;
+    if (current == null || current.prefilledDraft == null) return;
+    state = AsyncData(current.copyWith(clearPrefilledDraft: true));
+  }
+
   Future<void> sendMessage(String rawText) async {
     final text = rawText.trim();
     if (text.isEmpty) return;
@@ -96,7 +149,13 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
       ),
     );
 
-    await _dispatchChat(text, updatedMessages, current.conversationId);
+    await _dispatchChat(
+      text,
+      updatedMessages,
+      current.conversationId,
+      scanId: current.attachedScanId,
+      attachedScanDate: current.attachedScanDate,
+    );
   }
 
   Future<void> retryLastMessage() async {
@@ -107,22 +166,33 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
     state = AsyncData(
       current.copyWith(isSending: true, clearError: true),
     );
-    await _dispatchChat(prompt, current.messages, current.conversationId);
+    await _dispatchChat(
+      prompt,
+      current.messages,
+      current.conversationId,
+      scanId: current.attachedScanId,
+      attachedScanDate: current.attachedScanDate,
+    );
   }
 
   Future<void> _dispatchChat(
     String prompt,
     List<ChatMessage> messagesWithUser,
-    String? conversationId,
-  ) async {
+    String? conversationId, {
+    String? scanId,
+    String? attachedScanDate,
+  }) async {
     try {
       final api = ref.read(apiClientProvider);
+      final farmId = ref.read(myFarmProvider).value?.primaryFarm?.id;
       final json = await api.postJson(
         '/api/v1/farmbrain/chat',
         {
           'message': prompt,
           if (conversationId != null && conversationId.isNotEmpty)
             'conversation_id': conversationId,
+          if (scanId != null && scanId.isNotEmpty) 'scan_id': scanId,
+          if (farmId != null && farmId.isNotEmpty) 'farm_id': farmId,
         },
         // Backend Gemini timeout is 20s; allow 25s so clean error JSON arrives.
         timeoutOverride: const Duration(seconds: 25),
@@ -141,6 +211,8 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
           messages: [...messagesWithUser, assistantMsg],
           conversationId: reply.conversationId,
           isSending: false,
+          attachedScanId: scanId,
+          attachedScanDate: attachedScanDate,
         ),
       );
     } on ApiException catch (e) {
@@ -154,6 +226,8 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
           isSending: false,
           sendError: friendly,
           failedPrompt: prompt,
+          attachedScanId: scanId,
+          attachedScanDate: attachedScanDate,
         ),
       );
     } catch (_) {
@@ -164,6 +238,8 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
           isSending: false,
           sendError: 'Unable to reach FarmBrain AI. Please retry.',
           failedPrompt: prompt,
+          attachedScanId: scanId,
+          attachedScanDate: attachedScanDate,
         ),
       );
     }

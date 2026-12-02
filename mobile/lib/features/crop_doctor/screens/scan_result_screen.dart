@@ -1,13 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../farmbrain/providers/farmbrain_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/scan_models.dart';
 
-class ScanResultScreen extends StatelessWidget {
+class ScanResultScreen extends ConsumerWidget {
   const ScanResultScreen({
     super.key,
     required this.scan,
@@ -17,8 +19,17 @@ class ScanResultScreen extends StatelessWidget {
   final ScanResult scan;
   final Uint8List? localBytes;
 
+  String _formatScanDate(String? iso) {
+    if (iso == null || iso.isEmpty) return 'recent';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return iso.length >= 10 ? iso.substring(0, 10) : iso;
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '${dt.year}-$m-$d';
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final notLeafOrPoor = scan.isPlantLeaf == false || scan.imageQuality == 'poor';
 
@@ -156,6 +167,20 @@ class ScanResultScreen extends StatelessWidget {
           ],
 
           ElevatedButton.icon(
+            onPressed: () {
+              ref.read(farmBrainProvider.notifier).attachScanContext(
+                    scanId: scan.id,
+                    scanDate: _formatScanDate(scan.createdAt),
+                    prefillMessage: 'What does this result mean for my ${scan.crop}?',
+                  );
+              ref.read(shellTabIndexProvider.notifier).setTab(2);
+              context.go('/home');
+            },
+            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+            label: const Text('Ask FarmBrain about this scan'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
             onPressed: () => context.pop(),
             icon: const Icon(Icons.document_scanner_outlined, size: 18),
             label: const Text('Scan another leaf'),

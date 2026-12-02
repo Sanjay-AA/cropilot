@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from app.auth import AuthenticatedUser, get_current_user
 from app.schemas import ScanResultOut
 from app.services.crop_doctor_service import CropDoctorService, get_crop_doctor_service
+from app.services.demo_service import table_name
 from app.supabase_client import SupabaseRestClient, get_supabase_client
 
 router = APIRouter(prefix="/api/v1/crop-doctor", tags=["crop-doctor"])
@@ -54,7 +55,7 @@ async def list_scans(
 ) -> list[ScanResultOut]:
     rows = await db.request(
         "GET",
-        "scans",
+        table_name(user, "scans"),
         access_token=user.access_token,
         params={"select": "*", "order": "created_at.desc", "limit": "25"},
     )
@@ -104,7 +105,11 @@ async def scan_leaf(
         )
 
     scan_id = str(uuid.uuid4())
-    object_path = f"{user.user_id}/{scan_id}.jpg"
+    object_path = (
+        f"demo/{user.user_id}/{scan_id}.jpg"
+        if user.is_demo
+        else f"{user.user_id}/{scan_id}.jpg"
+    )
 
     # 1. Store image in private Supabase Storage bucket 'scans' under {user_id}/{scan_id}.jpg
     await db.upload_storage_object(
@@ -122,25 +127,29 @@ async def scan_leaf(
         mime_type=mime_type,
     )
 
-    # 3. Save structured scan record in public.scans (no numeric confidence)
+    # 3. Save structured scan record in public.scans or demo_scans (no numeric confidence)
+    scan_body: dict = {
+        "id": scan_id,
+        "user_id": user.user_id,
+        "crop": crop.strip(),
+        "image_path": object_path,
+        "is_plant_leaf": result.is_plant_leaf,
+        "image_quality": result.image_quality,
+        "visible_symptoms": result.visible_symptoms,
+        "possible_issues": result.possible_issues,
+        "general_care_tips": result.general_care_tips,
+        "see_expert": result.see_expert,
+        "see_expert_reason": result.see_expert_reason,
+        "source_label": "demo" if user.is_demo else "gemini",
+    }
+    if user.is_demo:
+        scan_body["is_demo"] = True
+
     saved_rows = await db.request(
         "POST",
-        "scans",
+        table_name(user, "scans"),
         access_token=user.access_token,
-        json_body={
-            "id": scan_id,
-            "user_id": user.user_id,
-            "crop": crop.strip(),
-            "image_path": object_path,
-            "is_plant_leaf": result.is_plant_leaf,
-            "image_quality": result.image_quality,
-            "visible_symptoms": result.visible_symptoms,
-            "possible_issues": result.possible_issues,
-            "general_care_tips": result.general_care_tips,
-            "see_expert": result.see_expert,
-            "see_expert_reason": result.see_expert_reason,
-            "source_label": "gemini",
-        },
+        json_body=scan_body,
         prefer="return=representation",
     )
 

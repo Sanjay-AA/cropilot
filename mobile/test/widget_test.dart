@@ -1,11 +1,15 @@
 import 'dart:convert';
 
 import 'package:cropilot/core/auth/auth_provider.dart';
+import 'package:cropilot/core/auth/demo_provider.dart';
 import 'package:cropilot/core/network/api_client.dart';
 import 'package:cropilot/core/theme/app_theme.dart';
+import 'package:cropilot/core/widgets/demo_banner.dart';
+import 'package:cropilot/features/auth/login_screen.dart';
 import 'package:cropilot/features/crop_doctor/models/scan_models.dart';
 import 'package:cropilot/features/crop_doctor/screens/crop_doctor_screen.dart';
 import 'package:cropilot/features/crop_doctor/screens/scan_result_screen.dart';
+import 'package:cropilot/features/farmbrain/providers/farmbrain_provider.dart';
 import 'package:cropilot/features/farmbrain/screens/farmbrain_screen.dart';
 import 'package:cropilot/features/irrigation/models/irrigation_models.dart';
 import 'package:cropilot/features/irrigation/screens/neuro_irrigation_screen.dart';
@@ -439,14 +443,18 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const ScanResultScreen(scan: scan),
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const ScanResultScreen(scan: scan),
+          ),
         ),
       );
 
       expect(find.text('AI-suggested, not a confirmed diagnosis'), findsOneWidget);
       expect(find.text('Brown spots on lower leaves'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Ask FarmBrain about this scan'), 200);
+      expect(find.text('Ask FarmBrain about this scan'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Scan another leaf'), 200);
       expect(find.text('Scan another leaf'), findsOneWidget);
     });
@@ -801,6 +809,128 @@ void main() {
       expect(find.text('0.2 mm'), findsOneWidget);
       expect(find.text('Wind Speed'), findsOneWidget);
       expect(find.text('9 km/h'), findsOneWidget);
+    });
+  });
+
+  testWidgets('FarmBrainScreen shows dismissible scan chip, pre-filled draft, and adaptive chips',
+      (tester) async {
+    final mockHttp = MockClient((request) async {
+      return http.Response(jsonEncode([]), 200);
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+        apiClientProvider.overrideWithValue(
+          ApiClient(
+            baseUrl: 'https://api.example.com',
+            getAccessToken: () => 'jwt',
+            httpClient: mockHttp,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: FarmBrainScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(farmBrainProvider.notifier).attachScanContext(
+          scanId: 'scan-42',
+          scanDate: '2026-12-01',
+          prefillMessage: 'What does this result mean for my Tomato?',
+        );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discussing scan from 2026-12-01'), findsOneWidget);
+    expect(find.text('What does this result mean for my Tomato?'), findsOneWidget);
+    expect(find.text('Explain my latest scan'), findsOneWidget);
+    expect(find.text('Is it safe to spray today?'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Discussing scan from 2026-12-01'), findsNothing);
+  });
+
+  group('Demo mode UI', () {
+    testWidgets('LoginScreen shows Try demo button', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+      expect(find.text('Try demo'), findsOneWidget);
+    });
+
+    testWidgets('DemoModeBanner shows banner, scenarios, reset and exit', (tester) async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/demo/start') {
+          return http.Response(
+            jsonEncode({'access_token': 'demo-jwt', 'scenario': 'normal'}),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'scenario': 'dry_spell'}), 200);
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(_FakeSupabaseClient()),
+          apiClientProvider.overrideWithValue(
+            ApiClient(
+              baseUrl: 'https://api.example.com',
+              getAccessToken: () => null,
+              httpClient: mockHttp,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(
+              body: Column(
+                children: [DemoModeBanner(), Expanded(child: SizedBox())],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('DEMO MODE. Simulated data, not real sensors'), findsNothing);
+
+      final ok = await container.read(demoProvider.notifier).enterDemo();
+      expect(ok, isTrue);
+      await tester.pumpAndSettle();
+
+      expect(find.text('DEMO MODE. Simulated data, not real sensors'), findsOneWidget);
+      expect(find.text('Dry spell'), findsOneWidget);
+      expect(find.text('Rainy week'), findsOneWidget);
+      expect(find.text('Normal'), findsOneWidget);
+      expect(find.text('Reset demo'), findsOneWidget);
+      expect(find.text('Exit demo'), findsOneWidget);
+
+      await tester.tap(find.text('Exit demo'));
+      await tester.pumpAndSettle();
+      expect(find.text('DEMO MODE. Simulated data, not real sensors'), findsNothing);
     });
   });
 }

@@ -8,6 +8,8 @@ from google.genai import types
 
 from app.config import Settings, get_settings
 
+MAX_CONTEXT_CHARS = 4500
+
 SYSTEM_INSTRUCTION = (
     "You are FarmBrain, an agriculture assistant for Indian farmers.\n"
     "Follow these rules strictly:\n"
@@ -18,10 +20,233 @@ SYSTEM_INSTRUCTION = (
     "4. For disease or pest problems that need treatment, recommend visiting the "
     "local Krishi Vigyan Kendra (KVK) or agriculture officer.\n"
     "5. If the user has no farm or plots registered yet, clearly say so and answer generally.\n"
-    "6. Weather is not connected yet, so never mention or claim live weather data.\n"
+    "6. Use ONLY the weather, scan, and irrigation data provided in the context. "
+    "If weather is cached, stale, or unavailable, explicitly say so and do not make "
+    "weather-based claims beyond what the data supports.\n"
     "7. Handle greetings naturally.\n"
-    "8. Politely refuse non-agriculture requests."
+    "8. Politely refuse non-agriculture requests.\n"
+    "9. Always label Crop Doctor scan findings as 'AI-suggested, not a confirmed diagnosis'. "
+    "Never claim a disease is confirmed and never give a numeric confidence.\n"
+    "10. Never call a model-estimated irrigation or soil value a sensor reading; "
+    "label model estimates as estimates and farmer logs as your log.\n"
+    "11. If a needed input is missing to answer a question (e.g. 'Should I spray today?' "
+    "or 'Should I irrigate?'), clearly state what is missing instead of guessing."
 )
+
+
+def wants_image_reinspection(message: str) -> bool:
+    """Return True only when the farmer explicitly asks to look at the scan photo again."""
+    m = message.lower()
+    verbs = ("look", "check", "inspect", "re-examine", "reexamine", "examine", "see", "view")
+    nouns = ("photo", "picture", "image", "pic")
+    return any(v in m for v in verbs) and any(n in m for n in nouns)
+
+
+def _cap_list(items: Any, limit: int) -> str:
+    if not isinstance(items, list) or not items:
+        return "none"
+    cleaned = [str(x).strip() for x in items if str(x).strip()]
+    if not cleaned:
+        return "none"
+    if len(cleaned) <= limit:
+        return "; ".join(cleaned)
+    return "; ".join(cleaned[:limit]) + f" (+{len(cleaned) - limit} more)"
+
+
+def build_scan_context(
+    scans: list[dict[str, Any]],
+    *,
+    focus_scan_id: str | None = None,
+) -> tuple[str, dict[str, Any] | None]:
+    """Summarize up to 3 latest Crop Doctor scans, putting focus_scan_id first if provided."""
+    if not scans:
+        return (
+            "Crop Doctor Scans (AI-suggested, not a confirmed diagnosis): "
+            "No leaf scans recorded yet.",
+            None,
+        )
+
+    ordered: list[dict[str, Any]] = []
+    target_scan: dict[str, Any] | None = None
+    if focus_scan_id:
+        for s in scans:
+            if str(s.get("id") or "") == focus_scan_id:
+                target_scan = s
+                ordered.append(s)
+                break
+    for s in scans:
+        if target_scan is not None and str(s.get("id") or "") == str(target_scan.get("id") or ""):
+            continue
+        ordered.append(s)
+        if len(ordered) >= 3:
+            break
+
+    if target_scan is None:
+        target_scan = ordered[0]
+
+    lines = ["Crop Doctor Scans (AI-suggested, not a confirmed diagnosis):"]
+    for idx, s in enumerate(ordered[:3]):
+        sid = str(s.get("id") or "")
+        is_focus = bool(focus_scan_id and sid == focus_scan_id)
+        tag = "[ASKING ABOUT THIS SCAN] " if is_focus else f"[Scan {idx + 1}] "
+        date_str = str(s.get("created_at") or "unknown date")[:10]
+        crop = s.get("crop") or "Unknown"
+        is_leaf = s.get("is_plant_leaf")
+        quality = s.get("image_quality") or "unknown"
+        symptoms = _cap_list(s.get("visible_symptoms"), 3)
+        issues = _cap_list(s.get("possible_issues"), 3)
+        tips = _cap_list(s.get("general_care_tips"), 2)
+        see_expert = bool(s.get("see_expert", False))
+        lines.append(
+            f"- {tag}date={date_str}, crop={crop}, is_plant_leaf={is_leaf}, "
+            f"image_quality={quality}, symptoms=[{symptoms}], "
+            f"possible_issues=[{issues}], care_tips=[{tips}], see_expert={see_expert}"
+        )
+    return "\n".join(lines), target_scan
+
+
+def build_weather_context(
+    weather: dict[str, Any],
+    alerts: list[dict[str, Any]] | None = None,
+) -> str:
+    """Summarize current, next 24h, 7-day outlook, and active alerts with source & freshness."""
+    source = str(weather.get("source") or "unavailable")
+    fetched_at = weather.get("fetched_at") or "unknown"
+    stale = bool(weather.get("stale", False))
+
+    if weather.get("has_coordinates") is False:
+        return (
+            "Weather Context: source=unavailable (farm coordinates not set). "
+            "Do not make weather-based claims; tell the farmer to set farm location."
+        )
+
+    if source == "unavailable" or not weather.get("current"):
+        return (
+            f"Weather Context: source=unavailable, fetched_at={fetched_at}. "
+            "Weather data is unavailable; do not make weather-based claims."
+        )
+
+    cur = weather["current"]
+    lines = [
+        f"Weather Context: source={source}, fetched_at={fetched_at}, stale={stale}."
+    ]
+    if source == "cached" or stale:
+        lines.append(
+            "NOTE: Weather is cached/stale—explicitly tell the user and avoid strong "
+            "weather-dependent claims."
+        )
+
+    lines.append(
+        f"- Current: temp={cur.get('temperature_c')}°C, humidity={cur.get('humidity_pct')}%, "
+        f"rain={cur.get('precipitation_mm')} mm, wind={cur.get('wind_speed_kmh')} km/h, "
+        f"condition={cur.get('condition')}"
+    )
+
+    hourly = weather.get("hourly") or []
+    h24 = [h for h in hourly[:24] if isinstance(h, dict)]
+    if h24:
+        temps = [
+            h["temperature_c"] for h in h24 if isinstance(h.get("temperature_c"), (int, float))
+        ]
+        rains = [
+            h.get("precipitation_mm") or 0.0
+            for h in h24
+            if isinstance(h.get("precipitation_mm"), (int, float))
+        ]
+        probs = [
+            h["precipitation_probability_pct"]
+            for h in h24
+            if isinstance(h.get("precipitation_probability_pct"), (int, float))
+        ]
+        winds = [
+            h["wind_speed_kmh"] for h in h24 if isinstance(h.get("wind_speed_kmh"), (int, float))
+        ]
+        t_range = f"{min(temps):.1f}–{max(temps):.1f}°C" if temps else "n/a"
+        rain_sum = f"{sum(rains):.1f} mm" if rains else "0.0 mm"
+        max_prob = f"{max(probs):.0f}%" if probs else "n/a"
+        max_wind = f"{max(winds):.1f} km/h" if winds else "n/a"
+        lines.append(
+            f"- Next 24h: temp={t_range}, rain_total={rain_sum}, "
+            f"max_rain_prob={max_prob}, max_wind={max_wind}"
+        )
+
+    daily = weather.get("daily") or []
+    if daily:
+        outlook_parts = []
+        for d in daily[:7]:
+            if not isinstance(d, dict):
+                continue
+            outlook_parts.append(
+                f"{d.get('date')}: {d.get('temp_min_c')}-{d.get('temp_max_c')}°C, "
+                f"rain={d.get('precipitation_sum_mm')}mm, wind={d.get('wind_speed_max_kmh')}km/h"
+            )
+        if outlook_parts:
+            lines.append("- 7-Day Outlook: " + " | ".join(outlook_parts))
+
+    if alerts:
+        alert_summary = "; ".join(
+            f"{a.get('title')} ({a.get('severity')})" for a in alerts[:5]
+        )
+        lines.append(f"- Active Alerts: {alert_summary}")
+    else:
+        lines.append("- Active Alerts: none")
+
+    return "\n".join(lines)
+
+
+def build_irrigation_context(
+    *,
+    recommendations: list[dict[str, Any]],
+    last_log: dict[str, Any] | None,
+    settings_rows: list[dict[str, Any]],
+) -> str:
+    """Summarize irrigation settings, last farmer log, and per-plot model recommendations."""
+    lines = ["Irrigation Context (model estimates are NOT sensor readings):"]
+
+    if settings_rows:
+        s0 = settings_rows[0]
+        lines.append(
+            f"- Settings: soil_type={s0.get('soil_type', 'loam')}, "
+            f"method={s0.get('irrigation_method', 'drip')}, "
+            f"flow_rate_lpm={s0.get('flow_rate_lpm')}"
+        )
+    else:
+        lines.append("- Settings: defaults (soil_type=loam, method=drip, flow_rate_lpm=not set)")
+
+    if last_log:
+        lines.append(
+            f"- Last Irrigation (source: your log): {last_log.get('irrigated_at')}, "
+            f"litres={last_log.get('litres')}, minutes={last_log.get('minutes')}, "
+            f"method={last_log.get('method')}"
+        )
+    else:
+        lines.append("- Last Irrigation (source: your log): No irrigation logged.")
+
+    if not recommendations:
+        lines.append("- Plot Recommendations: none")
+    else:
+        for rec in recommendations[:5]:
+            p_name = rec.get("plot_name") or "Plot"
+            crop = rec.get("crop") or "Unknown crop"
+            missing = rec.get("missing_inputs") or []
+            missing_str = f", missing={','.join(missing)}" if missing else ""
+            lines.append(
+                f"- {p_name} ({crop}) [source: {rec.get('source')}]: "
+                f"status={rec.get('status')}, depth={rec.get('depth_range_mm')}, "
+                f"reason={rec.get('reason')}{missing_str}"
+            )
+    return "\n".join(lines)
+
+
+def assemble_farmbrain_context(
+    *sections: str,
+    max_chars: int = MAX_CONTEXT_CHARS,
+) -> str:
+    """Join non-empty context sections and cap total character length."""
+    combined = "\n\n".join(s.strip() for s in sections if s and s.strip())
+    if len(combined) <= max_chars:
+        return combined
+    return combined[: max_chars - 24].rstrip() + "\n...[context truncated]"
 
 
 def build_farm_context(farms: list[dict[str, Any]], plots: list[dict[str, Any]]) -> str:
@@ -67,6 +292,8 @@ class GeminiChatService:
         user_message: str,
         farm_context: str,
         history: list[dict[str, Any]],
+        image_bytes: bytes | None = None,
+        image_mime_type: str = "image/jpeg",
     ) -> str:
         if not self._api_key or self._api_key == "your-gemini-api-key":
             raise HTTPException(
@@ -86,9 +313,12 @@ class GeminiChatService:
                     types.Content(role=role, parts=[types.Part.from_text(text=text)])
                 )
 
-        contents.append(
-            types.Content(role="user", parts=[types.Part.from_text(text=user_message)])
-        )
+        user_parts: list[types.Part] = [types.Part.from_text(text=user_message)]
+        if image_bytes:
+            user_parts.append(
+                types.Part.from_bytes(data=image_bytes, mime_type=image_mime_type)
+            )
+        contents.append(types.Content(role="user", parts=user_parts))
 
         system_text = f"{SYSTEM_INSTRUCTION}\n\n{farm_context}"
         config = types.GenerateContentConfig(

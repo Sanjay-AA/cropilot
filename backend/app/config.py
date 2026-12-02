@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
 
+    # Dedicated demo user credentials (kept strictly on backend, never in mobile app)
+    demo_user_email: str = "demo@cropilot.in"
+    demo_user_password: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         if self.cors_origins.strip() == "*":

@@ -258,7 +258,11 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                             child: _HeroMetric(
                               label: 'Soil Moisture',
                               value: moistureText,
-                              source: overview.soilMoisturePct != null ? 'Model estimate' : 'Unavailable',
+                              source: overview.soilSource == 'Demo'
+                                  ? 'Demo'
+                                  : (overview.soilMoisturePct != null
+                                      ? 'Model estimate'
+                                      : 'Unavailable'),
                               smallValue: overview.soilMoisturePct == null,
                             ),
                           ),
@@ -267,7 +271,7 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                             child: _HeroMetric(
                               label: 'Water Today',
                               value: waterTodayText,
-                              source: 'Your log',
+                              source: overview.soilSource == 'Demo' ? 'Demo' : 'Your log',
                               smallValue: logSummary.waterTodayLitres == null,
                             ),
                           ),
@@ -276,7 +280,7 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                             child: _HeroMetric(
                               label: 'Last Irrigation',
                               value: lastText,
-                              source: 'Your log',
+                              source: overview.soilSource == 'Demo' ? 'Demo' : 'Your log',
                               smallValue: true,
                             ),
                           ),
@@ -284,7 +288,9 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Model estimate (Open-Meteo), not a sensor reading · Soil Temp: ${overview.soilTemperatureC != null ? '${overview.soilTemperatureC!.toStringAsFixed(1)}°C' : 'Unavailable'}',
+                        overview.soilSource == 'Demo'
+                            ? 'Demo (simulated), not a sensor reading · Soil Temp: ${overview.soilTemperatureC != null ? '${overview.soilTemperatureC!.toStringAsFixed(1)}°C' : 'Unavailable'}'
+                            : 'Model estimate (Open-Meteo), not a sensor reading · Soil Temp: ${overview.soilTemperatureC != null ? '${overview.soilTemperatureC!.toStringAsFixed(1)}°C' : 'Unavailable'}',
                         style: const TextStyle(color: Colors.white70, fontSize: 10.5),
                       ),
                     ],

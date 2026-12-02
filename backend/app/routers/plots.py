@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.auth import AuthenticatedUser, get_current_user
 from app.schemas import PlotCreate, PlotOut, PlotUpdate
+from app.services.demo_service import table_name
 from app.supabase_client import SupabaseRestClient, get_supabase_client
 
 router = APIRouter(prefix="/plots", tags=["plots"])
@@ -18,7 +19,7 @@ async def list_plots(
         params["farm_id"] = f"eq.{farm_id}"
     return await db.request(
         "GET",
-        "plots",
+        table_name(user, "plots"),
         access_token=user.access_token,
         params=params,
     )
@@ -34,7 +35,7 @@ async def create_plot(
     body["user_id"] = user.user_id
     rows = await db.request(
         "POST",
-        "plots",
+        table_name(user, "plots"),
         access_token=user.access_token,
         json_body=body,
         prefer="return=representation",
@@ -55,7 +56,7 @@ async def get_plot(
 ) -> dict:
     rows = await db.request(
         "GET",
-        "plots",
+        table_name(user, "plots"),
         access_token=user.access_token,
         params={"id": f"eq.{plot_id}", "select": "*"},
     )
@@ -82,7 +83,7 @@ async def update_plot(
         )
     rows = await db.request(
         "PATCH",
-        "plots",
+        table_name(user, "plots"),
         access_token=user.access_token,
         params={"id": f"eq.{plot_id}", "select": "*"},
         json_body=body,
@@ -104,7 +105,7 @@ async def delete_plot(
 ) -> Response:
     rows = await db.request(
         "DELETE",
-        "plots",
+        table_name(user, "plots"),
         access_token=user.access_token,
         params={"id": f"eq.{plot_id}", "select": "id"},
         prefer="return=representation",

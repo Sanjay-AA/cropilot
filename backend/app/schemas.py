@@ -73,6 +73,8 @@ class PlotOut(BaseModel):
 class FarmBrainChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     conversation_id: str | None = Field(default=None, max_length=64)
+    scan_id: str | None = Field(default=None, max_length=64)
+    farm_id: str | None = Field(default=None, max_length=64)
 
 
 class FarmBrainChatResponse(BaseModel):

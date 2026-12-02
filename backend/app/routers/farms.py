@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.auth import AuthenticatedUser, get_current_user
 from app.schemas import FarmCreate, FarmOut, FarmUpdate
+from app.services.demo_service import table_name
 from app.supabase_client import SupabaseRestClient, get_supabase_client
 
 router = APIRouter(prefix="/farms", tags=["farms"])
@@ -14,7 +15,7 @@ async def list_farms(
 ) -> list[dict]:
     return await db.request(
         "GET",
-        "farms",
+        table_name(user, "farms"),
         access_token=user.access_token,
         params={"select": "*", "order": "created_at.desc"},
     )
@@ -30,7 +31,7 @@ async def create_farm(
     body["user_id"] = user.user_id
     rows = await db.request(
         "POST",
-        "farms",
+        table_name(user, "farms"),
         access_token=user.access_token,
         json_body=body,
         prefer="return=representation",
@@ -51,7 +52,7 @@ async def get_farm(
 ) -> dict:
     rows = await db.request(
         "GET",
-        "farms",
+        table_name(user, "farms"),
         access_token=user.access_token,
         params={"id": f"eq.{farm_id}", "select": "*"},
     )
@@ -78,7 +79,7 @@ async def update_farm(
         )
     rows = await db.request(
         "PATCH",
-        "farms",
+        table_name(user, "farms"),
         access_token=user.access_token,
         params={"id": f"eq.{farm_id}", "select": "*"},
         json_body=body,
@@ -100,7 +101,7 @@ async def delete_farm(
 ) -> Response:
     rows = await db.request(
         "DELETE",
-        "farms",
+        table_name(user, "farms"),
         access_token=user.access_token,
         params={"id": f"eq.{farm_id}", "select": "id"},
         prefer="return=representation",

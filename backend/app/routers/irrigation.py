@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app import irrigation_defaults as defaults
 from app.auth import AuthenticatedUser, get_current_user
+from app.services.demo_service import build_demo_weather, table_name
 from app.services.irrigation_engine import compute_plot_recommendation
 from app.services.weather_service import (
     OpenMeteoClient,
@@ -128,7 +129,12 @@ async def _resolve_farm(
     params: dict[str, str] = {"select": "*", "order": "created_at.desc", "limit": "1"}
     if farm_id:
         params["id"] = f"eq.{farm_id}"
-    rows = await db.request("GET", "farms", access_token=user.access_token, params=params)
+    rows = await db.request(
+        "GET",
+        table_name(user, "farms"),
+        access_token=user.access_token,
+        params=params,
+    )
     return rows[0] if rows else None
 
 
@@ -158,19 +164,19 @@ async def get_irrigation_overview(
     fid = str(farm["id"])
     plots = await db.request(
         "GET",
-        "plots",
+        table_name(user, "plots"),
         access_token=user.access_token,
         params={"farm_id": f"eq.{fid}", "select": "*", "order": "created_at.asc"},
     )
     settings_rows = await db.request(
         "GET",
-        "irrigation_settings",
+        table_name(user, "irrigation_settings"),
         access_token=user.access_token,
         params={"farm_id": f"eq.{fid}", "select": "*"},
     )
     logs = await db.request(
         "GET",
-        "irrigation_logs",
+        table_name(user, "irrigation_logs"),
         access_token=user.access_token,
         params={"farm_id": f"eq.{fid}", "select": "*", "order": "irrigated_at.desc", "limit": "50"},
     )
@@ -184,7 +190,9 @@ async def get_irrigation_overview(
     lon = farm.get("longitude")
     has_coords = isinstance(lat, (int, float)) and isinstance(lon, (int, float))
 
-    if has_coords:
+    if user.is_demo:
+        weather = build_demo_weather(str(farm.get("scenario") or "normal"))
+    elif has_coords:
         weather = await get_weather_with_cache(
             latitude=float(lat),
             longitude=float(lon),
@@ -204,24 +212,36 @@ async def get_irrigation_overview(
         }
 
     current = weather.get("current") or {}
-    soil_source = (
-        "model estimate"
-        if weather.get("source") != "unavailable" and current.get("soil_moisture_pct") is not None
-        else "unavailable"
-    )
+    if user.is_demo:
+        soil_source = "Demo"
+    else:
+        soil_source = (
+            "model estimate"
+            if (
+                weather.get("source") != "unavailable"
+                and current.get("soil_moisture_pct") is not None
+            )
+            else "unavailable"
+        )
 
     recommendations = []
     if plots:
         for plot in plots:
             p_setting = plot_settings_map.get(plot.get("id")) or farm_setting or {}
             soil_type = str(p_setting.get("soil_type") or "loam")
-            recommendations.append(
-                compute_plot_recommendation(plot=plot, soil_type=soil_type, weather=weather)
-            )
+            rec = compute_plot_recommendation(plot=plot, soil_type=soil_type, weather=weather)
+            if user.is_demo and rec.get("status") != "insufficient_data":
+                rec["source"] = "Demo"
+            recommendations.append(rec)
     else:
-        recommendations.append(
-            compute_plot_recommendation(plot=None, soil_type="loam", weather=weather)
-        )
+        rec = compute_plot_recommendation(plot=None, soil_type="loam", weather=weather)
+        if user.is_demo and rec.get("status") != "insufficient_data":
+            rec["source"] = "Demo"
+        recommendations.append(rec)
+
+    log_summary = compute_log_totals(logs)
+    if user.is_demo:
+        log_summary["source"] = "Demo"
 
     return {
         "has_farm": True,
@@ -237,7 +257,7 @@ async def get_irrigation_overview(
         "soil_source": soil_source,
         "moisture_trend": weather.get("soil_moisture_trend") or [],
         "recommendations": recommendations,
-        "log_summary": compute_log_totals(logs),
+        "log_summary": log_summary,
         "defaults_notice": defaults.DEFAULTS_NOTICE,
     }
 
@@ -254,7 +274,9 @@ async def list_irrigation_logs(
         params["farm_id"] = f"eq.{farm_id}"
     if plot_id:
         params["plot_id"] = f"eq.{plot_id}"
-    logs = await db.request("GET", "irrigation_logs", access_token=user.access_token, params=params)
+    logs = await db.request(
+        "GET", table_name(user, "irrigation_logs"), access_token=user.access_token, params=params
+    )
     return {"logs": logs, "summary": compute_log_totals(logs)}
 
 
@@ -270,7 +292,7 @@ async def create_irrigation_log(
     if litres is None and payload.minutes is not None:
         settings_rows = await db.request(
             "GET",
-            "irrigation_settings",
+            table_name(user, "irrigation_settings"),
             access_token=user.access_token,
             params={"farm_id": f"eq.{payload.farm_id}", "select": "*"},
         )
@@ -301,7 +323,7 @@ async def create_irrigation_log(
 
     rows = await db.request(
         "POST",
-        "irrigation_logs",
+        table_name(user, "irrigation_logs"),
         access_token=user.access_token,
         json_body=body,
         prefer="return=representation",
@@ -329,7 +351,7 @@ async def update_irrigation_log(
         )
     rows = await db.request(
         "PATCH",
-        "irrigation_logs",
+        table_name(user, "irrigation_logs"),
         access_token=user.access_token,
         params={"id": f"eq.{log_id}", "select": "*"},
         json_body=body,
@@ -351,7 +373,7 @@ async def delete_irrigation_log(
 ) -> Response:
     rows = await db.request(
         "DELETE",
-        "irrigation_logs",
+        table_name(user, "irrigation_logs"),
         access_token=user.access_token,
         params={"id": f"eq.{log_id}", "select": "id"},
         prefer="return=representation",
@@ -372,7 +394,7 @@ async def get_irrigation_settings(
 ) -> list[dict[str, Any]]:
     return await db.request(
         "GET",
-        "irrigation_settings",
+        table_name(user, "irrigation_settings"),
         access_token=user.access_token,
         params={"farm_id": f"eq.{farm_id}", "select": "*"},
     )
@@ -392,7 +414,7 @@ async def upsert_irrigation_settings(
 
     existing = await db.request(
         "GET",
-        "irrigation_settings",
+        table_name(user, "irrigation_settings"),
         access_token=user.access_token,
         params=existing_params,
     )
@@ -408,7 +430,7 @@ async def upsert_irrigation_settings(
     if existing:
         rows = await db.request(
             "PATCH",
-            "irrigation_settings",
+            table_name(user, "irrigation_settings"),
             access_token=user.access_token,
             params={"id": f"eq.{existing[0]['id']}", "select": "*"},
             json_body=body,
@@ -417,7 +439,7 @@ async def upsert_irrigation_settings(
     else:
         rows = await db.request(
             "POST",
-            "irrigation_settings",
+            table_name(user, "irrigation_settings"),
             access_token=user.access_token,
             json_body=body,
             prefer="return=representation",
@@ -433,7 +455,7 @@ async def list_irrigation_reminders(
 ) -> list[dict[str, Any]]:
     return await db.request(
         "GET",
-        "irrigation_reminders",
+        table_name(user, "irrigation_reminders"),
         access_token=user.access_token,
         params={"farm_id": f"eq.{farm_id}", "select": "*", "order": "created_at.desc"},
     )
@@ -456,7 +478,7 @@ async def create_irrigation_reminder(
     }
     rows = await db.request(
         "POST",
-        "irrigation_reminders",
+        table_name(user, "irrigation_reminders"),
         access_token=user.access_token,
         json_body=body,
         prefer="return=representation",
@@ -474,7 +496,7 @@ async def update_irrigation_reminder(
     body = payload.model_dump(exclude_none=True)
     rows = await db.request(
         "PATCH",
-        "irrigation_reminders",
+        table_name(user, "irrigation_reminders"),
         access_token=user.access_token,
         params={"id": f"eq.{reminder_id}", "select": "*"},
         json_body=body,
@@ -496,7 +518,7 @@ async def delete_irrigation_reminder(
 ) -> Response:
     rows = await db.request(
         "DELETE",
-        "irrigation_reminders",
+        table_name(user, "irrigation_reminders"),
         access_token=user.access_token,
         params={"id": f"eq.{reminder_id}", "select": "id"},
         prefer="return=representation",

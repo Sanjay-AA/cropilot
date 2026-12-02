@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_config.dart';
 import '../network/api_client.dart';
+import 'demo_provider.dart';
 
 /// Exposes the Supabase client once `Supabase.initialize` has run in `main()`.
 final supabaseClientProvider = Provider<SupabaseClient>((ref) {
@@ -22,9 +23,10 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
 /// and the current Supabase access token.
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ref.watch(supabaseClientProvider);
+  final demo = ref.watch(demoProvider);
   return ApiClient(
     baseUrl: AppConfig.normalizedApiBaseUrl,
-    getAccessToken: () => client.auth.currentSession?.accessToken,
+    getAccessToken: () => demo.isDemo ? demo.accessToken : client.auth.currentSession?.accessToken,
   );
 });
 

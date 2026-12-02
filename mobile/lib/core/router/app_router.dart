@@ -21,9 +21,11 @@ import '../../features/weather/screens/climate_shield_screen.dart';
 import '../../features/weather/screens/full_forecast_screen.dart';
 import '../../features/weather/screens/notifications_screen.dart';
 import '../auth/auth_provider.dart';
+import '../auth/demo_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final supabase = ref.watch(supabaseClientProvider);
+  final isDemo = ref.watch(demoProvider.select((s) => s.isDemo));
   final refreshNotifier = AuthRouterNotifier(supabase);
   ref.onDispose(refreshNotifier.dispose);
 
@@ -31,7 +33,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/home',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
-      final isLoggedIn = supabase.auth.currentSession != null;
+      final isLoggedIn = supabase.auth.currentSession != null || isDemo;
       final location = state.matchedLocation;
       final isAuthRoute = location == '/login' || location == '/signup';
 

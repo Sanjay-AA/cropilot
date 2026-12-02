@@ -162,6 +162,27 @@ class SupabaseRestClient:
             return signed
         return f"{self._base_url}/storage/v1{signed}"
 
+    async def download_storage_object(
+        self,
+        bucket: str,
+        object_path: str,
+        *,
+        access_token: str,
+    ) -> tuple[bytes, str] | None:
+        """Download a private storage object using the user's JWT; returns (bytes, content_type)."""
+        if not object_path or not self._base_url or not self._anon_key:
+            return None
+        url = f"{self._base_url}/storage/v1/object/{bucket}/{object_path}"
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                response = await client.get(url, headers=self._headers(access_token))
+        except Exception:
+            return None
+        if response.status_code >= 400 or not response.content:
+            return None
+        ct = response.headers.get("content-type", "image/jpeg").split(";")[0].strip()
+        return response.content, ct
+
 
 def get_supabase_client(settings: Settings = Depends(get_settings)) -> SupabaseRestClient:
     return SupabaseRestClient(settings)
