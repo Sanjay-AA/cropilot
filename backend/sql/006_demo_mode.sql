@@ -101,17 +101,34 @@ alter table public.demo_irrigation_reminders enable row level security;
 alter table public.demo_scans enable row level security;
 alter table public.demo_chat_messages enable row level security;
 
+drop policy if exists "demo_farms_own" on public.demo_farms;
 create policy "demo_farms_own" on public.demo_farms
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "demo_plots_own" on public.demo_plots;
 create policy "demo_plots_own" on public.demo_plots
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "demo_irrigation_logs_own" on public.demo_irrigation_logs;
 create policy "demo_irrigation_logs_own" on public.demo_irrigation_logs
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "demo_irrigation_settings_own" on public.demo_irrigation_settings;
 create policy "demo_irrigation_settings_own" on public.demo_irrigation_settings
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "demo_irrigation_reminders_own" on public.demo_irrigation_reminders;
 create policy "demo_irrigation_reminders_own" on public.demo_irrigation_reminders
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "demo_scans_own" on public.demo_scans;
 create policy "demo_scans_own" on public.demo_scans
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "demo_chat_messages_own" on public.demo_chat_messages;
 create policy "demo_chat_messages_own" on public.demo_chat_messages
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on
+  public.demo_farms,
+  public.demo_plots,
+  public.demo_irrigation_logs,
+  public.demo_irrigation_settings,
+  public.demo_irrigation_reminders,
+  public.demo_scans,
+  public.demo_chat_messages
+to authenticated;
