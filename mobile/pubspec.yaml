@@ -44,17 +44,14 @@ dependencies:
   permission_handler: ^13.0.2
   speech_to_text: ^7.0.0
   flutter_tts: ^4.2.0
+  flutter_native_splash: ^2.4.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  # The "flutter_lints" package below contains a set of recommended lints to
-  # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -69,6 +66,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/branding/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -100,3 +98,18 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/branding/icon.png"
+  adaptive_icon_background: "#10824E"
+  adaptive_icon_foreground: "assets/branding/icon_foreground.png"
+
+flutter_native_splash:
+  color: "#10824E"
+  image: "assets/branding/icon_foreground.png"
+  android_12:
+    color: "#10824E"
+    image: "assets/branding/icon_foreground.png"
+    icon_background_color: "#10824E"

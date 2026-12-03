@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,9 +10,11 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/demo_banner.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   if (!AppConfig.hasSupabaseConfig) {
+    FlutterNativeSplash.remove();
     runApp(const _MissingConfigApp());
     return;
   }
@@ -26,6 +29,7 @@ Future<void> main() async {
     url: supabaseUrl,
     publishableKey: AppConfig.supabaseAnonKey.trim(),
   );
+  FlutterNativeSplash.remove();
 
   runApp(const ProviderScope(child: CropilotApp()));
 }
