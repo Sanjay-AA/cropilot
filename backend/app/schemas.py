@@ -94,6 +94,31 @@ class ChatMessageOut(BaseModel):
     created_at: datetime | None = None
 
 
+class TreatmentGuidelineOut(BaseModel):
+    id: str = ""
+    crop: str = ""
+    issue_key: str = ""
+    issue_name: str = ""
+    category: str = "natural"
+    product_or_method: str = ""
+    active_ingredient: str | None = None
+    usage_amount_text: str = ""
+    application_frequency: str = ""
+    max_applications: int | None = None
+    pre_harvest_interval_days: int | None = None
+    safety_notes: str = ""
+    source_name: str = ""
+    source_url: str = ""
+    source_year: int | None = None
+    review_status: str = "pending_expert_review"
+
+
+class TreatmentOptionsGrouped(BaseModel):
+    natural: list[TreatmentGuidelineOut] = Field(default_factory=list)
+    nutrient: list[TreatmentGuidelineOut] = Field(default_factory=list)
+    chemical: list[TreatmentGuidelineOut] = Field(default_factory=list)
+
+
 class ScanResultOut(BaseModel):
     id: str
     crop: str
@@ -102,10 +127,16 @@ class ScanResultOut(BaseModel):
     is_plant_leaf: bool | None = None
     image_quality: str | None = None
     visible_symptoms: list[str] = Field(default_factory=list)
+    issue_keys: list[str] = Field(default_factory=list)
     possible_issues: list[str] = Field(default_factory=list)
     general_care_tips: list[str] = Field(default_factory=list)
     see_expert: bool = False
     see_expert_reason: str | None = None
     source_label: str | None = "gemini"
     disclaimer: str = "AI-suggested, not a confirmed diagnosis"
+    treatment_options: TreatmentOptionsGrouped = Field(default_factory=TreatmentOptionsGrouped)
+    has_pending_review: bool = False
+    treatment_message: str | None = None
+    general_care_fallback: list[str] = Field(default_factory=list)
+    safety_box: list[str] = Field(default_factory=list)
     created_at: datetime | None = None

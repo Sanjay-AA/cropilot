@@ -58,36 +58,42 @@ class DemoNotifier extends Notifier<DemoState> {
 
   Future<bool> enterDemo() async {
     state = state.copyWith(isBusy: true, clearError: true);
+    final Map<String, dynamic> json;
     try {
       final api = ref.read(apiClientProvider);
-      final json = await api.postJson('/api/v1/demo/start', const {});
-      final token = asNullableString(json['access_token']);
-      final scenario = asNullableString(json['scenario']) ?? 'normal';
-      if (token == null || token.isEmpty) {
-        state = state.copyWith(
-          isBusy: false,
-          errorMessage: 'Demo session did not return a valid token.',
-        );
-        return false;
-      }
-      state = DemoState(
-        isDemo: true,
-        accessToken: token,
-        scenario: scenario,
-        isBusy: false,
+      json = await api.postJson(
+        '/api/v1/demo/start',
+        const {},
+        timeoutOverride: const Duration(seconds: 35),
       );
-      _invalidateAllFeatureProviders();
-      return true;
     } on ApiException catch (e) {
       state = state.copyWith(isBusy: false, errorMessage: e.message);
       return false;
-    } catch (_) {
+    } catch (e) {
       state = state.copyWith(
         isBusy: false,
-        errorMessage: 'Unable to start demo mode. Please check your connection.',
+        errorMessage: 'Unable to start demo mode: $e',
       );
       return false;
     }
+
+    final token = asNullableString(json['access_token']);
+    final scenario = asNullableString(json['scenario']) ?? 'normal';
+    if (token == null || token.isEmpty) {
+      state = state.copyWith(
+        isBusy: false,
+        errorMessage: 'Demo session did not return a valid token.',
+      );
+      return false;
+    }
+    state = DemoState(
+      isDemo: true,
+      accessToken: token,
+      scenario: scenario,
+      isBusy: false,
+    );
+    _invalidateAllFeatureProviders();
+    return true;
   }
 
   Future<void> setScenario(String scenario) async {

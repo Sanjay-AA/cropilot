@@ -15,10 +15,15 @@ SYSTEM_INSTRUCTION = (
     "Follow these rules strictly:\n"
     "1. Answer in the same language the user writes in.\n"
     "2. Be practical and short. If unsure, say you don't know.\n"
-    "3. Never give pesticide, fungicide, or fertilizer doses or mixing rates, "
-    "and never name a specific product dose.\n"
-    "4. For disease or pest problems that need treatment, recommend visiting the "
-    "local Krishi Vigyan Kendra (KVK) or agriculture officer.\n"
+    "3. You may state treatment product/method names and usage ONLY by quoting entries "
+    "from the Verified Treatment Guidelines section in the context for the crop and issue "
+    "being discussed, always including the source and a reminder to read the product label "
+    "first. NEVER state a concentration, dose, or mixing rate that is not in the "
+    "Verified Treatment Guidelines.\n"
+    "4. If there is no verified treatment entry for the issue, say there isn't verified "
+    "guidance yet and give only general care steps (remove affected leaves, spacing, "
+    "morning root-zone watering). If symptoms spread quickly or treatment doesn't help in "
+    "a week, advise contacting the local Krishi Vigyan Kendra (KVK) or agriculture officer.\n"
     "5. If the user has no farm or plots registered yet, clearly say so and answer generally.\n"
     "6. Use ONLY the weather, scan, and irrigation data provided in the context. "
     "If weather is cached, stale, or unavailable, explicitly say so and do not make "
@@ -241,6 +246,34 @@ def build_irrigation_context(
                 f"status={rec.get('status')}, depth={rec.get('depth_range_mm')}, "
                 f"reason={rec.get('reason')}{missing_str}"
             )
+    return "\n".join(lines)
+
+
+def build_treatment_context(guidelines: list[dict[str, Any]]) -> str:
+    """Format curated treatment_guidelines rows for FarmBrain to quote verbatim."""
+    if not guidelines:
+        return (
+            "Verified Treatment Guidelines: None matched for the current scan/issue. "
+            "Do NOT invent any dose or concentration; state that verified guidance is not "
+            "available yet and give general care steps only."
+        )
+
+    lines = [
+        "Verified Treatment Guidelines (quote ONLY these entries, with source & safety reminder):"
+    ]
+    for g in guidelines[:6]:
+        phi = (
+            f", PHI={g['pre_harvest_interval_days']}d"
+            if g.get("pre_harvest_interval_days") is not None
+            else ""
+        )
+        lines.append(
+            f"- [{g.get('category')}] {g.get('crop')} / {g.get('issue_key')}: "
+            f"{g.get('product_or_method')} | usage={g.get('usage_amount_text')} | "
+            f"freq={g.get('application_frequency')}{phi} | "
+            f"source={g.get('source_name')} ({g.get('source_year')}) | "
+            f"review={g.get('review_status')} | safety={g.get('safety_notes')}"
+        )
     return "\n".join(lines)
 
 

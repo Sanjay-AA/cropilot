@@ -23,10 +23,12 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
 /// and the current Supabase access token.
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ref.watch(supabaseClientProvider);
-  final demo = ref.watch(demoProvider);
   return ApiClient(
     baseUrl: AppConfig.normalizedApiBaseUrl,
-    getAccessToken: () => demo.isDemo ? demo.accessToken : client.auth.currentSession?.accessToken,
+    getAccessToken: () {
+      final demo = ref.read(demoProvider);
+      return demo.isDemo ? demo.accessToken : client.auth.currentSession?.accessToken;
+    },
   );
 });
 

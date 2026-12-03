@@ -9,6 +9,7 @@ from google.genai import types
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config import Settings, get_settings
+from app.treatment_vocabulary import all_valid_issue_keys, allowed_issue_keys_for_crop
 
 VISION_SYSTEM_INSTRUCTION = (
     "You are Crop Doctor, a visual plant inspection assistant for Indian farmers.\n"
@@ -20,14 +21,15 @@ VISION_SYSTEM_INSTRUCTION = (
     "3. NEVER claim a disease is confirmed; only list possible visual issues.\n"
     "4. If the image is NOT a plant leaf, set is_plant_leaf=false and do not guess.\n"
     "5. If the image is blurry, dark, or too far away, set image_quality='poor' and do not guess.\n"
-    "6. When symptoms look serious, set see_expert=true and recommend visiting the local "
-    "Krishi Vigyan Kendra (KVK) or agriculture officer in see_expert_reason.\n"
+    "6. Set see_expert=true ONLY when symptoms look severe or widespread, and explain why.\n"
+    "7. For possible_issues, pick ONLY from the allowed issue_keys provided in the user prompt. "
+    "Use 'unknown' when nothing fits.\n"
     "Required JSON schema:\n"
     "{\n"
     '  "is_plant_leaf": boolean,\n'
     '  "image_quality": "good" | "poor",\n'
     '  "visible_symptoms": [short strings],\n'
-    '  "possible_issues": [up to 3 short strings],\n'
+    '  "possible_issues": [{"issue_key": string, "reason": "short observed-symptoms reason"}],\n'
     '  "general_care_tips": [up to 4 short strings],\n'
     '  "see_expert": boolean,\n'
     '  "see_expert_reason": string or null\n'
@@ -39,6 +41,7 @@ class VisionScanResult(BaseModel):
     is_plant_leaf: bool
     image_quality: Literal["good", "poor"]
     visible_symptoms: list[str] = Field(default_factory=list)
+    issue_keys: list[str] = Field(default_factory=list)
     possible_issues: list[str] = Field(default_factory=list)
     general_care_tips: list[str] = Field(default_factory=list)
     see_expert: bool = False
@@ -52,7 +55,44 @@ def _clean_string_list(items: Any, *, limit: int) -> list[str]:
     return cleaned[:limit]
 
 
-def parse_and_sanitize_vision_json(raw_text: str) -> VisionScanResult:
+def _parse_possible_issues(
+    raw_items: Any, *, crop: str = ""
+) -> tuple[list[str], list[str]]:
+    if not isinstance(raw_items, list):
+        return [], []
+    valid_keys = all_valid_issue_keys()
+    vocab = allowed_issue_keys_for_crop(crop)
+    issue_keys: list[str] = []
+    display_issues: list[str] = []
+
+    for item in raw_items[:3]:
+        if isinstance(item, dict):
+            raw_key = str(item.get("issue_key") or "unknown").strip().lower()
+            key = raw_key if raw_key in valid_keys else "unknown"
+            reason = str(item.get("reason") or "").strip()
+            label = vocab.get(key) or key.replace("_", " ").title()
+            text = f"{label}: {reason}" if reason else label
+            if key not in issue_keys:
+                issue_keys.append(key)
+            if text:
+                display_issues.append(text)
+        else:
+            s = str(item).strip()
+            if s:
+                if s.lower() in valid_keys:
+                    k = s.lower()
+                    if k not in issue_keys:
+                        issue_keys.append(k)
+                    display_issues.append(vocab.get(k) or k)
+                else:
+                    if "unknown" not in issue_keys:
+                        issue_keys.append("unknown")
+                    display_issues.append(s)
+
+    return issue_keys, display_issues
+
+
+def parse_and_sanitize_vision_json(raw_text: str, *, crop: str = "") -> VisionScanResult:
     """Parse Gemini JSON output strictly and enforce safety & length rules."""
     text = raw_text.strip()
     if text.startswith("```"):
@@ -73,11 +113,14 @@ def parse_and_sanitize_vision_json(raw_text: str) -> VisionScanResult:
         see_expert_bool = bool(raw_see_expert.get("needed", False))
         see_expert_reason = raw_see_expert.get("reason") or see_expert_reason
 
+    issue_keys, display_issues = _parse_possible_issues(data.get("possible_issues"), crop=crop)
+
     result = VisionScanResult(
         is_plant_leaf=bool(data["is_plant_leaf"]),
         image_quality=data["image_quality"],
         visible_symptoms=_clean_string_list(data.get("visible_symptoms"), limit=6),
-        possible_issues=_clean_string_list(data.get("possible_issues"), limit=3),
+        issue_keys=issue_keys,
+        possible_issues=display_issues,
         general_care_tips=_clean_string_list(data.get("general_care_tips"), limit=4),
         see_expert=see_expert_bool,
         see_expert_reason=str(see_expert_reason).strip() if see_expert_reason else None,
@@ -89,6 +132,7 @@ def parse_and_sanitize_vision_json(raw_text: str) -> VisionScanResult:
             is_plant_leaf=False,
             image_quality=result.image_quality,
             visible_symptoms=[],
+            issue_keys=[],
             possible_issues=[],
             general_care_tips=[
                 "This image does not appear to show a plant leaf.",
@@ -103,6 +147,7 @@ def parse_and_sanitize_vision_json(raw_text: str) -> VisionScanResult:
             is_plant_leaf=True,
             image_quality="poor",
             visible_symptoms=result.visible_symptoms[:2],
+            issue_keys=[],
             possible_issues=[],
             general_care_tips=[
                 "The image quality is too poor for reliable inspection.",
@@ -123,7 +168,12 @@ class CropDoctorService:
         self._model = settings.gemini_model.strip()
 
     async def _call_gemini_once(self, image_bytes: bytes, mime_type: str, crop: str) -> str:
-        prompt = f"Selected crop: {crop}. Inspect this leaf image and return JSON only."
+        vocab = allowed_issue_keys_for_crop(crop)
+        vocab_lines = "\n".join(f"- {k}: {v}" for k, v in vocab.items())
+        prompt = (
+            f"Selected crop: {crop}. Inspect this leaf image and return JSON only.\n"
+            f"Allowed issue_keys for {crop}:\n{vocab_lines}"
+        )
         contents = [
             types.Content(
                 role="user",
@@ -206,7 +256,7 @@ class CropDoctorService:
                 ) from exc
 
             try:
-                return parse_and_sanitize_vision_json(raw_text)
+                return parse_and_sanitize_vision_json(raw_text, crop=crop)
             except (json.JSONDecodeError, KeyError, ValueError, ValidationError) as exc:
                 last_parse_error = exc
                 continue

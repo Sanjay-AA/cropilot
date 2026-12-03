@@ -998,6 +998,58 @@ void main() {
       expect(fakeVoice.spokenTexts, ['Water your Tomato plot lightly this evening.']);
     });
   });
+
+  testWidgets('ScanResultScreen renders Treatment Options tabs, pending review banner, and safety box',
+      (tester) async {
+    const scanWithTreatments = ScanResult(
+      id: 's-tr-1',
+      crop: 'Tomato',
+      isPlantLeaf: true,
+      imageQuality: 'good',
+      issueKeys: ['tomato_early_blight'],
+      possibleIssues: ['Early blight (Alternaria solani): Concentric rings'],
+      hasPendingReview: true,
+      treatmentOptions: TreatmentOptionsGrouped(
+        chemical: [
+          TreatmentGuideline(
+            id: 'tg-1',
+            crop: 'Tomato',
+            issueKey: 'tomato_early_blight',
+            issueName: 'Early blight',
+            category: 'chemical',
+            productOrMethod: 'Mancozeb 75% WP foliar spray',
+            usageAmountText: '2 g per litre of water',
+            applicationFrequency: 'Repeat twice at 7 to 15-day interval',
+            safetyNotes: 'Wear mask and gloves.',
+            sourceName: 'TNAU Agritech Portal',
+            sourceUrl: 'https://agritech.tnau.ac.in',
+            sourceYear: 2024,
+            reviewStatus: 'pending_expert_review',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const ScanResultScreen(scan: scanWithTreatments),
+        ),
+      ),
+    );
+
+    await tester.scrollUntilVisible(find.text('Treatment Options'), 200);
+    expect(find.text('Treatment Options'), findsOneWidget);
+    expect(find.text('Reference guidance, review status: pending expert review'), findsOneWidget);
+    expect(find.text('Safety Reminders'), findsOneWidget);
+
+    await tester.tap(find.text('Chemical (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mancozeb 75% WP foliar spray'), findsOneWidget);
+    expect(find.text('Usage: 2 g per litre of water'), findsOneWidget);
+    expect(find.text('Source: TNAU Agritech Portal (2024)'), findsOneWidget);
+  });
 }
 
 class _FakeVoiceService extends VoiceService {

@@ -11,11 +11,13 @@ from app.services.gemini_service import (
     build_farm_context,
     build_irrigation_context,
     build_scan_context,
+    build_treatment_context,
     build_weather_context,
     get_gemini_service,
     wants_image_reinspection,
 )
 from app.services.irrigation_engine import compute_plot_recommendation
+from app.services.treatment_service import fetch_matching_guidelines
 from app.services.weather_service import (
     OpenMeteoClient,
     WeatherCache,
@@ -140,6 +142,19 @@ async def chat_with_farmbrain(
 
     scan_section, target_scan = build_scan_context(scans, focus_scan_id=payload.scan_id)
 
+    treatment_guidelines: list[dict] = []
+    if target_scan is not None:
+        t_crop = str(target_scan.get("crop") or "")
+        t_keys = target_scan.get("issue_keys") or []
+        if isinstance(t_keys, list) and t_keys:
+            treatment_guidelines = await fetch_matching_guidelines(
+                db,
+                crop=t_crop,
+                issue_keys=[str(k) for k in t_keys],
+                access_token=user.access_token,
+            )
+    treatment_section = build_treatment_context(treatment_guidelines)
+
     weather_section = ""
     irrigation_section = ""
 
@@ -254,6 +269,7 @@ async def chat_with_farmbrain(
         demo_note,
         farm_section,
         scan_section,
+        treatment_section,
         weather_section,
         irrigation_section,
         reinspection_note,

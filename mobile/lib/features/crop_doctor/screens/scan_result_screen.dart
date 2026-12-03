@@ -133,6 +133,11 @@ class ScanResultScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
           ],
 
+          if (!notLeafOrPoor) ...[
+            _TreatmentOptionsSection(scan: scan),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
           if (scan.seeExpert) ...[
             SectionCard(
               backgroundColor: const Color(0xFFFFFBEB),
@@ -157,13 +162,21 @@ class ScanResultScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     scan.seeExpertReason ??
-                        'Visit your local Krishi Vigyan Kendra (KVK) or agriculture officer for confirmed diagnosis and treatment.',
+                        'If it spreads quickly or the treatment doesn\'t help in a week, contact your local KVK or agriculture officer.',
                     style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
+          ] else ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Text(
+                'If it spreads quickly or the treatment doesn\'t help in a week, contact your local KVK or agriculture officer.',
+                style: textTheme.bodySmall,
+              ),
+            ),
           ],
 
           ElevatedButton.icon(
@@ -255,6 +268,239 @@ class _BulletSectionCard extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TreatmentOptionsSection extends StatefulWidget {
+  const _TreatmentOptionsSection({required this.scan});
+
+  final ScanResult scan;
+
+  @override
+  State<_TreatmentOptionsSection> createState() => _TreatmentOptionsSectionState();
+}
+
+class _TreatmentOptionsSectionState extends State<_TreatmentOptionsSection> {
+  int _selectedTab = 0; // 0: Natural, 1: Nutrient, 2: Chemical
+
+  static const _tabs = ['Natural', 'Nutrient', 'Chemical'];
+
+  static const _defaultSafetyBox = [
+    'Read the product label first — the label overrides this guidance.',
+    'Wear gloves and a mask when spraying.',
+    'Keep products away from children and food.',
+    'Never mix products unless the label allows it.',
+    'Use only products registered for the crop.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final opts = widget.scan.treatmentOptions;
+    final currentList = switch (_selectedTab) {
+      0 => opts.natural,
+      1 => opts.nutrient,
+      _ => opts.chemical,
+    };
+    final safetyRules =
+        widget.scan.safetyBox.isNotEmpty ? widget.scan.safetyBox : _defaultSafetyBox;
+
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.medical_services_outlined, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text('Treatment Options', style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
+          if (widget.scan.hasPendingReview) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: const Text(
+                'Reference guidance, review status: pending expert review',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.amber,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+
+          // Natural / Nutrient / Chemical tabs
+          Row(
+            children: List.generate(_tabs.length, (i) {
+              final active = _selectedTab == i;
+              final count = switch (i) {
+                0 => opts.natural.length,
+                1 => opts.nutrient.length,
+                _ => opts.chemical.length,
+              };
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i < 2 ? 6 : 0),
+                  child: ChoiceChip(
+                    label: Text('${_tabs[i]} ($count)'),
+                    selected: active,
+                    onSelected: (_) => setState(() => _selectedTab = i),
+                    selectedColor: AppColors.primary,
+                    labelStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: active ? AppColors.white : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
+          if (_selectedTab == 1)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Note: The right nutrient dose depends on a soil test.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ),
+
+          if (currentList.isEmpty) ...[
+            Text(
+              widget.scan.treatmentMessage ??
+                  'No verified treatment guidance for this yet. Read the product label.',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+            if (widget.scan.generalCareFallback.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final step in widget.scan.generalCareFallback)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('•  $step', style: const TextStyle(fontSize: 12)),
+                ),
+            ],
+          ] else ...[
+            for (final item in currentList) _TreatmentCard(item: item),
+          ],
+
+          const SizedBox(height: AppSpacing.sm),
+          // Fixed Safety Box
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Safety Reminders',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.error,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (final rule in safetyRules)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      '• $rule',
+                      style: const TextStyle(fontSize: 11, color: AppColors.textPrimary),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TreatmentCard extends StatelessWidget {
+  const _TreatmentCard({required this.item});
+
+  final TreatmentGuideline item;
+
+  @override
+  Widget build(BuildContext context) {
+    final phiText = item.preHarvestIntervalDays != null
+        ? '${item.preHarvestIntervalDays} days'
+        : 'See product label';
+    final sourceText = item.sourceYear != null
+        ? '${item.sourceName} (${item.sourceYear})'
+        : item.sourceName;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.bgSoft,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.productOrMethod,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (item.activeIngredient != null && item.activeIngredient!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Active: ${item.activeIngredient}',
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text('Usage: ${item.usageAmountText}', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 3),
+          Text('Frequency: ${item.applicationFrequency}', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 3),
+          Text('Pre-harvest interval: $phiText', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 3),
+          Text(
+            'Safety: ${item.safetyNotes}',
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Source: $sourceText',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primaryDark,
+            ),
+          ),
         ],
       ),
     );

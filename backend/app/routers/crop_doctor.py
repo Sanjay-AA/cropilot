@@ -3,9 +3,10 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.auth import AuthenticatedUser, get_current_user
-from app.schemas import ScanResultOut
+from app.schemas import ScanResultOut, TreatmentOptionsGrouped
 from app.services.crop_doctor_service import CropDoctorService, get_crop_doctor_service
 from app.services.demo_service import table_name
+from app.services.treatment_service import match_treatments_for_scan
 from app.supabase_client import SupabaseRestClient, get_supabase_client
 
 router = APIRouter(prefix="/api/v1/crop-doctor", tags=["crop-doctor"])
@@ -30,7 +31,12 @@ def _detect_image_mime(image_bytes: bytes, declared_type: str | None) -> str | N
     return None
 
 
-def _row_to_scan_out(row: dict, signed_url: str | None) -> ScanResultOut:
+def _row_to_scan_out(
+    row: dict,
+    signed_url: str | None,
+    treatments: dict | None = None,
+) -> ScanResultOut:
+    t = treatments or {}
     return ScanResultOut(
         id=str(row.get("id", "")),
         crop=str(row.get("crop", "General")),
@@ -39,11 +45,17 @@ def _row_to_scan_out(row: dict, signed_url: str | None) -> ScanResultOut:
         is_plant_leaf=row.get("is_plant_leaf"),
         image_quality=row.get("image_quality"),
         visible_symptoms=row.get("visible_symptoms") or [],
+        issue_keys=row.get("issue_keys") or [],
         possible_issues=row.get("possible_issues") or [],
         general_care_tips=row.get("general_care_tips") or [],
         see_expert=bool(row.get("see_expert", False)),
         see_expert_reason=row.get("see_expert_reason"),
         source_label=row.get("source_label") or "gemini",
+        treatment_options=TreatmentOptionsGrouped(**(t.get("treatment_options") or {})),
+        has_pending_review=bool(t.get("has_pending_review", False)),
+        treatment_message=t.get("treatment_message"),
+        general_care_fallback=t.get("general_care_fallback") or [],
+        safety_box=t.get("safety_box") or [],
         created_at=row.get("created_at"),
     )
 
@@ -67,7 +79,13 @@ async def list_scans(
             if isinstance(path, str) and path
             else None
         )
-        results.append(_row_to_scan_out(row, signed_url))
+        treatments = await match_treatments_for_scan(
+            db,
+            crop=str(row.get("crop") or ""),
+            issue_keys=row.get("issue_keys") or [],
+            access_token=user.access_token,
+        )
+        results.append(_row_to_scan_out(row, signed_url, treatments))
     return results
 
 
@@ -136,6 +154,7 @@ async def scan_leaf(
         "is_plant_leaf": result.is_plant_leaf,
         "image_quality": result.image_quality,
         "visible_symptoms": result.visible_symptoms,
+        "issue_keys": result.issue_keys,
         "possible_issues": result.possible_issues,
         "general_care_tips": result.general_care_tips,
         "see_expert": result.see_expert,
@@ -158,9 +177,15 @@ async def scan_leaf(
         "crop": crop.strip(),
         "image_path": object_path,
         **result.model_dump(),
-        "source_label": "gemini",
+        "source_label": "demo" if user.is_demo else "gemini",
     }
     signed_url = await db.create_signed_url(
         SCANS_BUCKET, object_path, access_token=user.access_token
     )
-    return _row_to_scan_out(row, signed_url)
+    treatments = await match_treatments_for_scan(
+        db,
+        crop=crop.strip(),
+        issue_keys=result.issue_keys,
+        access_token=user.access_token,
+    )
+    return _row_to_scan_out(row, signed_url, treatments)
