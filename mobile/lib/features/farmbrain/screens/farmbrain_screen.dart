@@ -186,7 +186,9 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
         error: (err, _) {
-          final msg = err is ApiException ? err.message : 'Could not load FarmBrain chat.';
+          final msg = err is ApiException
+              ? err.message
+              : 'Could not load FarmBrain chat (${err.runtimeType}): $err';
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(

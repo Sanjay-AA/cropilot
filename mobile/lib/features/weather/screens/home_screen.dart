@@ -124,7 +124,9 @@ class HomeScreen extends ConsumerWidget {
             weatherAsync.when(
               loading: () => const WeatherHeroSkeleton(),
               error: (err, _) {
-                final msg = err is ApiException ? err.message : 'Unable to load weather.';
+                final msg = err is ApiException
+                    ? err.message
+                    : 'Unable to load weather (${err.runtimeType}): $err';
                 return ErrorRetryCard(
                   message: msg,
                   onRetry: () => ref.read(weatherProvider.notifier).refresh(),

@@ -273,7 +273,9 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
                 child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
               ),
               error: (err, _) {
-                final msg = err is ApiException ? err.message : 'Could not load recent scans.';
+                final msg = err is ApiException
+                    ? err.message
+                    : 'Could not load recent scans (${err.runtimeType}): $err';
                 return ErrorRetryCard(
                   message: msg,
                   onRetry: () => ref.read(cropDoctorProvider.notifier).refresh(),

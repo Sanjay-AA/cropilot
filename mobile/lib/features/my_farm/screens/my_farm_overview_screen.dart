@@ -96,7 +96,7 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
               error: (err, _) {
                 final msg = err is ApiException
                     ? err.message
-                    : 'Could not load your farm data. Please retry.';
+                    : 'Could not load your farm data (${err.runtimeType}): $err';
                 return ErrorRetryCard(
                   message: msg,
                   onRetry: () => ref.read(myFarmProvider.notifier).refresh(),

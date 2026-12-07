@@ -13,7 +13,7 @@ Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
-  if (!AppConfig.hasSupabaseConfig) {
+  if (!AppConfig.hasSupabaseConfig || !AppConfig.hasApiConfig) {
     FlutterNativeSplash.remove();
     runApp(const _MissingConfigApp());
     return;
