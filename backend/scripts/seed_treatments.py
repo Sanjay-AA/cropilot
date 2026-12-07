@@ -23,7 +23,6 @@ import httpx
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from app.config import get_settings
 
@@ -313,6 +312,7 @@ CURATED_TREATMENT_GUIDELINES: list[dict[str, Any]] = [
 
 
 def seed_treatments() -> None:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     settings = get_settings()
     base_url = settings.supabase_url.strip().rstrip("/")
     service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()

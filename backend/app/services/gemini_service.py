@@ -1,4 +1,11 @@
+"""Gemini chat service with two-tier model routing, thinking, truncation recovery, and streaming."""
+
+from __future__ import annotations
+
 import asyncio
+import logging
+import re
+from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import Depends, HTTPException, status
@@ -7,42 +14,91 @@ from google.genai import errors as genai_errors
 from google.genai import types
 
 from app.config import Settings, get_settings
-
-MAX_CONTEXT_CHARS = 4500
-
-SYSTEM_INSTRUCTION = (
-    "You are FarmBrain, an agriculture assistant for Indian farmers.\n"
-    "Follow these rules strictly:\n"
-    "1. Answer in the same language the user writes in.\n"
-    "2. Be practical and short. If unsure, say you don't know.\n"
-    "3. You may state treatment product/method names and usage ONLY by quoting entries "
-    "from the Verified Treatment Guidelines section in the context for the crop and issue "
-    "being discussed, always including the source and a reminder to read the product label "
-    "first. NEVER state a concentration, dose, or mixing rate that is not in the "
-    "Verified Treatment Guidelines.\n"
-    "4. If there is no verified treatment entry for the issue, say there isn't verified "
-    "guidance yet and give only general care steps (remove affected leaves, spacing, "
-    "morning root-zone watering). If symptoms spread quickly or treatment doesn't help in "
-    "a week, advise contacting the local Krishi Vigyan Kendra (KVK) or agriculture officer.\n"
-    "5. If the user has no farm or plots registered yet, clearly say so and answer generally.\n"
-    "6. Use ONLY the weather, scan, and irrigation data provided in the context. "
-    "If weather is cached, stale, or unavailable, explicitly say so and do not make "
-    "weather-based claims beyond what the data supports.\n"
-    "7. Handle greetings naturally.\n"
-    "8. Politely refuse non-agriculture requests.\n"
-    "9. Always label Crop Doctor scan findings as 'AI-suggested, not a confirmed diagnosis'. "
-    "Never claim a disease is confirmed and never give a numeric confidence.\n"
-    "10. Never call a model-estimated irrigation or soil value a sensor reading; "
-    "label model estimates as estimates and farmer logs as your log.\n"
-    "11. If a needed input is missing to answer a question (e.g. 'Should I spray today?' "
-    "or 'Should I irrigate?'), clearly state what is missing instead of guessing."
+from app.farmbrain.context import (
+    MAX_CONTEXT_CHARS,
+    assemble_farmbrain_context,
+    build_conversation_summary,
+    build_farm_context,
+    build_irrigation_context,
+    build_scan_context,
+    build_treatment_context,
+    build_weather_context,
+)
+from app.farmbrain.prompts import (
+    PROMPT_VERSION,
+    SPOKEN_STYLE_INSTRUCTION,
+    SYSTEM_INSTRUCTION,
+    build_system_instruction,
 )
 
-SPOKEN_STYLE_INSTRUCTION = (
-    "SPOKEN RESPONSE STYLE: Reply in 2 to 4 short, plain sentences suitable for "
-    "text-to-speech. Use NO markdown, NO bullet points, NO numbered lists, and NO asterisks. "
-    "Do not repeat disclaimers (the app shows 'AI-suggested, not a confirmed diagnosis' on screen)."
+logger = logging.getLogger("cropilot.gemini")
+
+__all__ = [
+    "MAX_CONTEXT_CHARS",
+    "PROMPT_VERSION",
+    "SPOKEN_STYLE_INSTRUCTION",
+    "SYSTEM_INSTRUCTION",
+    "GeminiChatService",
+    "assemble_farmbrain_context",
+    "build_conversation_summary",
+    "build_farm_context",
+    "build_irrigation_context",
+    "build_scan_context",
+    "build_system_instruction",
+    "build_treatment_context",
+    "build_weather_context",
+    "get_gemini_service",
+    "is_rate_limit_error",
+    "is_truncated_reply",
+    "parse_followups",
+    "select_model_tier",
+    "wants_image_reinspection",
+]
+
+_GREETING_RE = re.compile(
+    r"^\s*(hi|hello|hey|vanakkam|namaste|namaskaram|good\s*(morning|afternoon|evening)|"
+    r"thanks|thank\s*you|ok|okay|bye|nandri|dhanyavaad|shukriya)[\s!.,?]*$",
+    re.IGNORECASE,
 )
+
+_AGRONOMY_KEYWORDS = (
+    "irrigat",
+    "water",
+    "spray",
+    "disease",
+    "pest",
+    "spot",
+    "yellow",
+    "blight",
+    "wilt",
+    "rot",
+    "mildew",
+    "borer",
+    "aphid",
+    "fung",
+    "fertilis",
+    "fertiliz",
+    "urea",
+    "npk",
+    "dose",
+    "nutrient",
+    "soil",
+    "rain",
+    "weather",
+    "crop",
+    "plot",
+    "tomato",
+    "rice",
+    "paddy",
+    "plan",
+    "sow",
+    "harvest",
+    "leaf",
+    "leaves",
+    "scan",
+)
+
+_FOLLOWUP_MARKER = "---FOLLOWUPS---"
 
 
 def wants_image_reinspection(message: str) -> bool:
@@ -53,288 +109,70 @@ def wants_image_reinspection(message: str) -> bool:
     return any(v in m for v in verbs) and any(n in m for n in nouns)
 
 
-def _cap_list(items: Any, limit: int) -> str:
-    if not isinstance(items, list) or not items:
-        return "none"
-    cleaned = [str(x).strip() for x in items if str(x).strip()]
-    if not cleaned:
-        return "none"
-    if len(cleaned) <= limit:
-        return "; ".join(cleaned)
-    return "; ".join(cleaned[:limit]) + f" (+{len(cleaned) - limit} more)"
+def select_model_tier(user_message: str, *, has_scan: bool = False) -> str:
+    """Route simple greetings/short facts to 'fast' and agronomy/scan queries to 'reasoning'."""
+    if has_scan:
+        return "reasoning"
+    text = user_message.strip()
+    if _GREETING_RE.match(text):
+        return "fast"
+    lowered = text.lower()
+    if any(kw in lowered for kw in _AGRONOMY_KEYWORDS):
+        return "reasoning"
+    if len(text.split()) <= 5 and "?" not in text:
+        return "fast"
+    return "reasoning"
 
 
-def build_scan_context(
-    scans: list[dict[str, Any]],
-    *,
-    focus_scan_id: str | None = None,
-) -> tuple[str, dict[str, Any] | None]:
-    """Summarize up to 3 latest Crop Doctor scans, putting focus_scan_id first if provided."""
-    if not scans:
-        return (
-            "Crop Doctor Scans (AI-suggested, not a confirmed diagnosis): "
-            "No leaf scans recorded yet.",
-            None,
-        )
+def is_rate_limit_error(exc: Exception) -> bool:
+    """Return True if the Gemini API exception indicates rate-limiting or quota exhaustion."""
+    if isinstance(exc, genai_errors.APIError):
+        msg_lower = str(exc).lower()
+        return exc.code == 429 or "resource_exhausted" in msg_lower or "quota" in msg_lower
+    return False
 
-    ordered: list[dict[str, Any]] = []
-    target_scan: dict[str, Any] | None = None
-    if focus_scan_id:
-        for s in scans:
-            if str(s.get("id") or "") == focus_scan_id:
-                target_scan = s
-                ordered.append(s)
-                break
-    for s in scans:
-        if target_scan is not None and str(s.get("id") or "") == str(target_scan.get("id") or ""):
-            continue
-        ordered.append(s)
-        if len(ordered) >= 3:
+
+def is_truncated_reply(text: str, finish_reason: Any = None) -> bool:
+    """Detect whether a model reply was cut off by token limit or mid-sentence."""
+    if finish_reason is not None:
+        fr_str = str(finish_reason).upper()
+        if "MAX_TOKENS" in fr_str:
+            return True
+    stripped = text.rstrip()
+    if len(stripped) < 40:
+        return False
+    return stripped[-1] not in ".!?।…\"')*"
+
+
+def parse_followups(raw_text: str) -> tuple[str, list[str]]:
+    """Split optional ---FOLLOWUPS--- block from reply text."""
+    if _FOLLOWUP_MARKER not in raw_text:
+        return raw_text.strip(), []
+    main_part, tail = raw_text.split(_FOLLOWUP_MARKER, 1)
+    follow_ups: list[str] = []
+    for line in tail.splitlines():
+        cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
+        if cleaned:
+            follow_ups.append(cleaned)
+        if len(follow_ups) >= 3:
             break
-
-    if target_scan is None:
-        target_scan = ordered[0]
-
-    lines = ["Crop Doctor Scans (AI-suggested, not a confirmed diagnosis):"]
-    for idx, s in enumerate(ordered[:3]):
-        sid = str(s.get("id") or "")
-        is_focus = bool(focus_scan_id and sid == focus_scan_id)
-        tag = "[ASKING ABOUT THIS SCAN] " if is_focus else f"[Scan {idx + 1}] "
-        date_str = str(s.get("created_at") or "unknown date")[:10]
-        crop = s.get("crop") or "Unknown"
-        is_leaf = s.get("is_plant_leaf")
-        quality = s.get("image_quality") or "unknown"
-        symptoms = _cap_list(s.get("visible_symptoms"), 3)
-        issues = _cap_list(s.get("possible_issues"), 3)
-        tips = _cap_list(s.get("general_care_tips"), 2)
-        see_expert = bool(s.get("see_expert", False))
-        lines.append(
-            f"- {tag}date={date_str}, crop={crop}, is_plant_leaf={is_leaf}, "
-            f"image_quality={quality}, symptoms=[{symptoms}], "
-            f"possible_issues=[{issues}], care_tips=[{tips}], see_expert={see_expert}"
-        )
-    return "\n".join(lines), target_scan
-
-
-def build_weather_context(
-    weather: dict[str, Any],
-    alerts: list[dict[str, Any]] | None = None,
-) -> str:
-    """Summarize current, next 24h, 7-day outlook, and active alerts with source & freshness."""
-    source = str(weather.get("source") or "unavailable")
-    fetched_at = weather.get("fetched_at") or "unknown"
-    stale = bool(weather.get("stale", False))
-
-    if weather.get("has_coordinates") is False:
-        return (
-            "Weather Context: source=unavailable (farm coordinates not set). "
-            "Do not make weather-based claims; tell the farmer to set farm location."
-        )
-
-    if source == "unavailable" or not weather.get("current"):
-        return (
-            f"Weather Context: source=unavailable, fetched_at={fetched_at}. "
-            "Weather data is unavailable; do not make weather-based claims."
-        )
-
-    cur = weather["current"]
-    lines = [
-        f"Weather Context: source={source}, fetched_at={fetched_at}, stale={stale}."
-    ]
-    if source == "cached" or stale:
-        lines.append(
-            "NOTE: Weather is cached/stale—explicitly tell the user and avoid strong "
-            "weather-dependent claims."
-        )
-
-    lines.append(
-        f"- Current: temp={cur.get('temperature_c')}°C, humidity={cur.get('humidity_pct')}%, "
-        f"rain={cur.get('precipitation_mm')} mm, wind={cur.get('wind_speed_kmh')} km/h, "
-        f"condition={cur.get('condition')}"
-    )
-
-    hourly = weather.get("hourly") or []
-    h24 = [h for h in hourly[:24] if isinstance(h, dict)]
-    if h24:
-        temps = [
-            h["temperature_c"] for h in h24 if isinstance(h.get("temperature_c"), (int, float))
-        ]
-        rains = [
-            h.get("precipitation_mm") or 0.0
-            for h in h24
-            if isinstance(h.get("precipitation_mm"), (int, float))
-        ]
-        probs = [
-            h["precipitation_probability_pct"]
-            for h in h24
-            if isinstance(h.get("precipitation_probability_pct"), (int, float))
-        ]
-        winds = [
-            h["wind_speed_kmh"] for h in h24 if isinstance(h.get("wind_speed_kmh"), (int, float))
-        ]
-        t_range = f"{min(temps):.1f}–{max(temps):.1f}°C" if temps else "n/a"
-        rain_sum = f"{sum(rains):.1f} mm" if rains else "0.0 mm"
-        max_prob = f"{max(probs):.0f}%" if probs else "n/a"
-        max_wind = f"{max(winds):.1f} km/h" if winds else "n/a"
-        lines.append(
-            f"- Next 24h: temp={t_range}, rain_total={rain_sum}, "
-            f"max_rain_prob={max_prob}, max_wind={max_wind}"
-        )
-
-    daily = weather.get("daily") or []
-    if daily:
-        outlook_parts = []
-        for d in daily[:7]:
-            if not isinstance(d, dict):
-                continue
-            outlook_parts.append(
-                f"{d.get('date')}: {d.get('temp_min_c')}-{d.get('temp_max_c')}°C, "
-                f"rain={d.get('precipitation_sum_mm')}mm, wind={d.get('wind_speed_max_kmh')}km/h"
-            )
-        if outlook_parts:
-            lines.append("- 7-Day Outlook: " + " | ".join(outlook_parts))
-
-    if alerts:
-        alert_summary = "; ".join(
-            f"{a.get('title')} ({a.get('severity')})" for a in alerts[:5]
-        )
-        lines.append(f"- Active Alerts: {alert_summary}")
-    else:
-        lines.append("- Active Alerts: none")
-
-    return "\n".join(lines)
-
-
-def build_irrigation_context(
-    *,
-    recommendations: list[dict[str, Any]],
-    last_log: dict[str, Any] | None,
-    settings_rows: list[dict[str, Any]],
-) -> str:
-    """Summarize irrigation settings, last farmer log, and per-plot model recommendations."""
-    lines = ["Irrigation Context (model estimates are NOT sensor readings):"]
-
-    if settings_rows:
-        s0 = settings_rows[0]
-        lines.append(
-            f"- Settings: soil_type={s0.get('soil_type', 'loam')}, "
-            f"method={s0.get('irrigation_method', 'drip')}, "
-            f"flow_rate_lpm={s0.get('flow_rate_lpm')}"
-        )
-    else:
-        lines.append("- Settings: defaults (soil_type=loam, method=drip, flow_rate_lpm=not set)")
-
-    if last_log:
-        lines.append(
-            f"- Last Irrigation (source: your log): {last_log.get('irrigated_at')}, "
-            f"litres={last_log.get('litres')}, minutes={last_log.get('minutes')}, "
-            f"method={last_log.get('method')}"
-        )
-    else:
-        lines.append("- Last Irrigation (source: your log): No irrigation logged.")
-
-    if not recommendations:
-        lines.append("- Plot Recommendations: none")
-    else:
-        for rec in recommendations[:5]:
-            p_name = rec.get("plot_name") or "Plot"
-            crop = rec.get("crop") or "Unknown crop"
-            missing = rec.get("missing_inputs") or []
-            missing_str = f", missing={','.join(missing)}" if missing else ""
-            lines.append(
-                f"- {p_name} ({crop}) [source: {rec.get('source')}]: "
-                f"status={rec.get('status')}, depth={rec.get('depth_range_mm')}, "
-                f"reason={rec.get('reason')}{missing_str}"
-            )
-    return "\n".join(lines)
-
-
-def build_treatment_context(guidelines: list[dict[str, Any]]) -> str:
-    """Format curated treatment_guidelines rows for FarmBrain to quote verbatim."""
-    if not guidelines:
-        return (
-            "Verified Treatment Guidelines: None matched for the current scan/issue. "
-            "Do NOT invent any dose or concentration; state that verified guidance is not "
-            "available yet and give general care steps only."
-        )
-
-    lines = [
-        "Verified Treatment Guidelines (quote ONLY these entries, with source & safety reminder):"
-    ]
-    for g in guidelines[:6]:
-        phi = (
-            f", PHI={g['pre_harvest_interval_days']}d"
-            if g.get("pre_harvest_interval_days") is not None
-            else ""
-        )
-        lines.append(
-            f"- [{g.get('category')}] {g.get('crop')} / {g.get('issue_key')}: "
-            f"{g.get('product_or_method')} | usage={g.get('usage_amount_text')} | "
-            f"freq={g.get('application_frequency')}{phi} | "
-            f"source={g.get('source_name')} ({g.get('source_year')}) | "
-            f"review={g.get('review_status')} | safety={g.get('safety_notes')}"
-        )
-    return "\n".join(lines)
-
-
-def assemble_farmbrain_context(
-    *sections: str,
-    max_chars: int = MAX_CONTEXT_CHARS,
-) -> str:
-    """Join non-empty context sections and cap total character length."""
-    combined = "\n\n".join(s.strip() for s in sections if s and s.strip())
-    if len(combined) <= max_chars:
-        return combined
-    return combined[: max_chars - 24].rstrip() + "\n...[context truncated]"
-
-
-def build_farm_context(farms: list[dict[str, Any]], plots: list[dict[str, Any]]) -> str:
-    """Summarize the user's registered farm and plots for Gemini context."""
-    if not farms:
-        return "Farm Context: The user has no registered farm or plots yet."
-
-    farm = farms[0]
-    farm_name = farm.get("name") or "Unnamed Farm"
-    location = farm.get("location") or "Location not set"
-    area = farm.get("total_area")
-    unit = farm.get("area_unit") or "acres"
-    area_str = f"{area} {unit}" if area is not None else "Area not set"
-
-    lines = [f"Farm Context: {farm_name} ({location}, {area_str})."]
-    if not plots:
-        lines.append("Plots: No plots added yet.")
-    else:
-        lines.append("Plots:")
-        for p in plots:
-            p_name = p.get("name") or "Plot"
-            crop = p.get("crop") or "Unknown crop"
-            p_area = p.get("area")
-            p_unit = p.get("area_unit") or "acres"
-            stage = p.get("growth_stage") or "Unknown stage"
-            sowing = p.get("sowing_date") or "Not set"
-            lines.append(
-                f"- {p_name}: {crop}, {p_area} {p_unit}, stage={stage}, sowing_date={sowing}"
-            )
-    return "\n".join(lines)
+    return main_part.strip(), follow_ups
 
 
 class GeminiChatService:
-    """Calls Google Gemini API on the backend with a strict 20-second timeout."""
+    """Calls Google Gemini API with two-tier routing, thinking budget, and streaming."""
 
     def __init__(self, settings: Settings) -> None:
         self._api_key = settings.gemini_api_key.strip()
-        self._model = settings.gemini_model.strip()
+        self._fast_model = (settings.gemini_fast_model or settings.gemini_model).strip()
+        self._reasoning_model = (settings.gemini_reasoning_model or settings.gemini_model).strip()
+        self._temperature = settings.farmbrain_temperature
+        self._max_output_tokens = settings.farmbrain_max_output_tokens
+        self._spoken_max_output_tokens = settings.farmbrain_spoken_max_output_tokens
+        self._thinking_budget = settings.farmbrain_thinking_budget
+        self._timeout = settings.farmbrain_timeout_seconds
 
-    async def generate_reply(
-        self,
-        *,
-        user_message: str,
-        farm_context: str,
-        history: list[dict[str, Any]],
-        image_bytes: bytes | None = None,
-        image_mime_type: str = "image/jpeg",
-        response_style: str = "default",
-    ) -> str:
+    def _require_api_key(self) -> None:
         if not self._api_key or self._api_key == "your-gemini-api-key":
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -344,6 +182,14 @@ class GeminiChatService:
                 },
             )
 
+    @staticmethod
+    def _build_contents(
+        *,
+        user_message: str,
+        history: list[dict[str, Any]],
+        image_bytes: bytes | None = None,
+        image_mime_type: str = "image/jpeg",
+    ) -> list[types.Content]:
         contents: list[types.Content] = []
         for msg in history[-10:]:
             role = "model" if msg.get("role") == "assistant" else "user"
@@ -359,27 +205,134 @@ class GeminiChatService:
                 types.Part.from_bytes(data=image_bytes, mime_type=image_mime_type)
             )
         contents.append(types.Content(role="user", parts=user_parts))
+        return contents
 
-        system_text = f"{SYSTEM_INSTRUCTION}\n\n{farm_context}"
-        if response_style == "spoken":
-            system_text = f"{system_text}\n\n{SPOKEN_STYLE_INSTRUCTION}"
-        config = types.GenerateContentConfig(
-            system_instruction=system_text,
-            temperature=0.4,
-            max_output_tokens=250 if response_style == "spoken" else 600,
+    def _build_config(
+        self,
+        *,
+        system_text: str,
+        response_style: str,
+        tier: str,
+    ) -> types.GenerateContentConfig:
+        max_tokens = (
+            self._spoken_max_output_tokens
+            if response_style == "spoken"
+            else self._max_output_tokens
+        )
+        kwargs: dict[str, Any] = {
+            "system_instruction": system_text,
+            "temperature": self._temperature,
+            "max_output_tokens": max_tokens,
+        }
+        if tier == "reasoning" and self._thinking_budget > 0:
+            kwargs["thinking_config"] = types.ThinkingConfig(
+                thinking_budget=self._thinking_budget
+            )
+        return types.GenerateContentConfig(**kwargs)
+
+    def _resolve_models(self, user_message: str, *, has_scan: bool) -> tuple[str, str, str]:
+        tier = select_model_tier(user_message, has_scan=has_scan)
+        primary = self._reasoning_model if tier == "reasoning" else self._fast_model
+        return tier, primary, self._fast_model
+
+    async def generate_reply(
+        self,
+        *,
+        user_message: str,
+        farm_context: str,
+        history: list[dict[str, Any]],
+        image_bytes: bytes | None = None,
+        image_mime_type: str = "image/jpeg",
+        response_style: str = "default",
+        has_scan: bool = False,
+        include_followups: bool = False,
+    ) -> str:
+        self._require_api_key()
+        contents = self._build_contents(
+            user_message=user_message,
+            history=history,
+            image_bytes=image_bytes,
+            image_mime_type=image_mime_type,
+        )
+        system_text = build_system_instruction(
+            farm_context=farm_context,
+            response_style=response_style,
+            include_followups=include_followups,
+        )
+        tier, primary_model, fallback_model = self._resolve_models(
+            user_message, has_scan=has_scan or (image_bytes is not None)
         )
 
-        def _call_sync() -> str:
+        def _call_sync(model_name: str, model_tier: str) -> tuple[str, Any]:
             client = genai.Client(api_key=self._api_key)
-            response = client.models.generate_content(
-                model=self._model,
-                contents=contents,
-                config=config,
+            cfg = self._build_config(
+                system_text=system_text,
+                response_style=response_style,
+                tier=model_tier,
             )
-            return (response.text or "").strip()
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=cfg,
+            )
+            finish_reason = (
+                response.candidates[0].finish_reason
+                if getattr(response, "candidates", None)
+                else None
+            )
+            text = (response.text or "").strip()
+
+            main_only, _ = parse_followups(text)
+            if is_truncated_reply(main_only, finish_reason) and _FOLLOWUP_MARKER not in text:
+                logger.warning(
+                    "FarmBrain reply truncated (finish_reason=%s); continuing", finish_reason
+                )
+                cont_contents = [
+                    *contents,
+                    types.Content(role="model", parts=[types.Part.from_text(text=text)]),
+                    types.Content(
+                        role="user",
+                        parts=[
+                            types.Part.from_text(
+                                text=(
+                                    "Continue from where you stopped in 1 to 2 short sentences "
+                                    "to finish cleanly."
+                                )
+                            )
+                        ],
+                    ),
+                ]
+                cont_resp = client.models.generate_content(
+                    model=model_name,
+                    contents=cont_contents,
+                    config=cfg,
+                )
+                cont_text = (cont_resp.text or "").strip()
+                if cont_text:
+                    text = f"{text} {cont_text}".strip()
+            return text, finish_reason
 
         try:
-            reply = await asyncio.wait_for(asyncio.to_thread(_call_sync), timeout=20.0)
+            try:
+                reply, _ = await asyncio.wait_for(
+                    asyncio.to_thread(_call_sync, primary_model, tier),
+                    timeout=self._timeout,
+                )
+            except (genai_errors.APIError, TimeoutError) as exc:
+                should_fallback = isinstance(exc, TimeoutError) or is_rate_limit_error(exc)
+                if should_fallback and primary_model != fallback_model:
+                    logger.warning(
+                        "Primary model %s failed (%s); falling back to %s",
+                        primary_model,
+                        type(exc).__name__,
+                        fallback_model,
+                    )
+                    reply, _ = await asyncio.wait_for(
+                        asyncio.to_thread(_call_sync, fallback_model, "fast"),
+                        timeout=self._timeout,
+                    )
+                else:
+                    raise
         except TimeoutError as exc:
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
@@ -389,8 +342,7 @@ class GeminiChatService:
                 },
             ) from exc
         except genai_errors.APIError as exc:
-            msg_lower = str(exc).lower()
-            if exc.code == 429 or "resource_exhausted" in msg_lower or "quota" in msg_lower:
+            if is_rate_limit_error(exc):
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     detail={
@@ -423,6 +375,144 @@ class GeminiChatService:
                 },
             )
         return reply
+
+    async def stream_reply(
+        self,
+        *,
+        user_message: str,
+        farm_context: str,
+        history: list[dict[str, Any]],
+        image_bytes: bytes | None = None,
+        image_mime_type: str = "image/jpeg",
+        response_style: str = "default",
+        has_scan: bool = False,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Stream reply tokens, withholding the ---FOLLOWUPS--- tail until completion."""
+        self._require_api_key()
+        contents = self._build_contents(
+            user_message=user_message,
+            history=history,
+            image_bytes=image_bytes,
+            image_mime_type=image_mime_type,
+        )
+        include_followups = response_style != "spoken"
+        system_text = build_system_instruction(
+            farm_context=farm_context,
+            response_style=response_style,
+            include_followups=include_followups,
+        )
+        tier, primary_model, fallback_model = self._resolve_models(
+            user_message, has_scan=has_scan or (image_bytes is not None)
+        )
+
+        queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+        loop = asyncio.get_running_loop()
+
+        def _produce_stream(model_name: str, model_tier: str) -> None:
+            client = genai.Client(api_key=self._api_key)
+            cfg = self._build_config(
+                system_text=system_text,
+                response_style=response_style,
+                tier=model_tier,
+            )
+            for chunk in client.models.generate_content_stream(
+                model=model_name,
+                contents=contents,
+                config=cfg,
+            ):
+                piece = getattr(chunk, "text", None) or ""
+                if piece:
+                    loop.call_soon_threadsafe(queue.put_nowait, ("chunk", piece))
+
+        async def _run_producer() -> str:
+            try:
+                await asyncio.to_thread(_produce_stream, primary_model, tier)
+                return primary_model
+            except genai_errors.APIError as exc:
+                if is_rate_limit_error(exc) and primary_model != fallback_model:
+                    logger.warning(
+                        "Stream primary model %s rate-limited; falling back to %s",
+                        primary_model,
+                        fallback_model,
+                    )
+                    await asyncio.to_thread(_produce_stream, fallback_model, "fast")
+                    return fallback_model
+                raise
+
+        producer_task = asyncio.create_task(_run_producer())
+
+        def _on_done(task: asyncio.Task[str]) -> None:
+            exc = task.exception()
+            if exc is not None:
+                queue.put_nowait(("error", exc))
+            else:
+                queue.put_nowait(("eof", task.result()))
+
+        producer_task.add_done_callback(_on_done)
+
+        raw_buffer = ""
+        emitted_len = 0
+        marker_seen = False
+        used_model = primary_model
+
+        while True:
+            kind, payload = await asyncio.wait_for(queue.get(), timeout=self._timeout)
+            if kind == "error":
+                exc = payload
+                if is_rate_limit_error(exc):
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail={"code": "gemini_rate_limit", "message": "AI is busy, try again"},
+                    ) from exc
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail={
+                        "code": "gemini_error",
+                        "message": "AI service failed to respond. Please try again.",
+                    },
+                ) from exc
+            if kind == "eof":
+                used_model = str(payload)
+                break
+
+            raw_buffer += str(payload)
+            if not marker_seen and include_followups:
+                idx = raw_buffer.find(_FOLLOWUP_MARKER)
+                if idx != -1:
+                    marker_seen = True
+                    if idx > emitted_len:
+                        yield {"type": "token", "text": raw_buffer[emitted_len:idx]}
+                        emitted_len = idx
+                else:
+                    safe_end = max(emitted_len, len(raw_buffer) - len(_FOLLOWUP_MARKER))
+                    if safe_end > emitted_len:
+                        yield {"type": "token", "text": raw_buffer[emitted_len:safe_end]}
+                        emitted_len = safe_end
+            elif not include_followups:
+                if len(raw_buffer) > emitted_len:
+                    yield {"type": "token", "text": raw_buffer[emitted_len:]}
+                    emitted_len = len(raw_buffer)
+
+        clean_reply, follow_ups = parse_followups(raw_buffer)
+        if not marker_seen and len(clean_reply) > emitted_len:
+            yield {"type": "token", "text": clean_reply[emitted_len:]}
+
+        if not clean_reply:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "gemini_empty_reply",
+                    "message": "AI returned an empty response. Please try again.",
+                },
+            )
+
+        yield {
+            "type": "done",
+            "reply": clean_reply,
+            "follow_ups": follow_ups,
+            "model": used_model,
+            "tier": tier,
+        }
 
 
 def get_gemini_service(settings: Settings = Depends(get_settings)) -> GeminiChatService:

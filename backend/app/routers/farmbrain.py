@@ -1,6 +1,10 @@
+import json
 import uuid
+from collections.abc import AsyncIterator
+from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 
 from app.auth import AuthenticatedUser, get_current_user
 from app.schemas import ChatMessageOut, FarmBrainChatRequest, FarmBrainChatResponse
@@ -8,12 +12,14 @@ from app.services.demo_service import build_demo_weather, table_name
 from app.services.gemini_service import (
     GeminiChatService,
     assemble_farmbrain_context,
+    build_conversation_summary,
     build_farm_context,
     build_irrigation_context,
     build_scan_context,
     build_treatment_context,
     build_weather_context,
     get_gemini_service,
+    parse_followups,
     wants_image_reinspection,
 )
 from app.services.irrigation_engine import compute_plot_recommendation
@@ -51,7 +57,6 @@ async def list_messages(
             },
         )
 
-    # Otherwise load the most recent conversation's messages.
     latest = await db.request(
         "GET",
         table_name(user, "chat_messages"),
@@ -77,16 +82,14 @@ async def list_messages(
     )
 
 
-@router.post("/chat", response_model=FarmBrainChatResponse)
-async def chat_with_farmbrain(
+async def _prepare_chat_turn(
     payload: FarmBrainChatRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
-    db: SupabaseRestClient = Depends(get_supabase_client),
-    gemini: GeminiChatService = Depends(get_gemini_service),
-    weather_provider: OpenMeteoClient = Depends(get_open_meteo_client),
-    weather_cache: WeatherCache = Depends(get_weather_cache),
-) -> FarmBrainChatResponse:
-    """Send a message to FarmBrain AI with farm/plot/irrigation context and persist history."""
+    user: AuthenticatedUser,
+    db: SupabaseRestClient,
+    weather_provider: OpenMeteoClient,
+    weather_cache: WeatherCache,
+) -> dict[str, Any]:
+    """Gather farm, plot, scan, treatment, weather, irrigation, and history context."""
     conv_id = (payload.conversation_id or "").strip() or str(uuid.uuid4())
     user_text = payload.message.strip()
 
@@ -123,7 +126,6 @@ async def chat_with_farmbrain(
     )
     farm_section = build_farm_context(ordered_farms, plots)
 
-    # Scan context (latest 3 scans; if scan_id is provided, mark it and put it first)
     scans = await db.request(
         "GET",
         table_name(user, "scans"),
@@ -168,7 +170,7 @@ async def chat_with_farmbrain(
                 "farm_id": f"eq.{fid}",
                 "select": "irrigated_at,litres,minutes,method",
                 "order": "irrigated_at.desc",
-                "limit": "1",
+                "limit": "3",
             },
         )
         settings_rows = await db.request(
@@ -230,9 +232,9 @@ async def chat_with_farmbrain(
             recommendations=recommendations,
             last_log=logs[0] if logs else None,
             settings_rows=settings_rows,
+            recent_logs=logs,
         )
 
-    # Only re-send stored scan image when the user explicitly asks to look at the photo again.
     image_bytes: bytes | None = None
     image_mime_type = "image/jpeg"
     reinspection_note = ""
@@ -265,17 +267,6 @@ async def chat_with_farmbrain(
         else ""
     )
 
-    farm_context = assemble_farmbrain_context(
-        demo_note,
-        farm_section,
-        scan_section,
-        treatment_section,
-        weather_section,
-        irrigation_section,
-        reinspection_note,
-    )
-
-    # Fetch last 10 messages in this conversation for continuity.
     recent_desc = await db.request(
         "GET",
         table_name(user, "chat_messages"),
@@ -284,21 +275,42 @@ async def chat_with_farmbrain(
             "select": "role,content,created_at",
             "conversation_id": f"eq.{conv_id}",
             "order": "created_at.desc",
-            "limit": "10",
+            "limit": "30",
         },
     )
-    history = list(reversed(recent_desc))
+    all_history = list(reversed(recent_desc))
+    history = all_history[-10:]
+    older_summary = build_conversation_summary(all_history[:-10]) if len(all_history) > 10 else ""
 
-    reply_text = await gemini.generate_reply(
-        user_message=user_text,
-        farm_context=farm_context,
-        history=history,
-        image_bytes=image_bytes,
-        image_mime_type=image_mime_type,
-        response_style=payload.response_style,
+    farm_context = assemble_farmbrain_context(
+        demo_note,
+        farm_section,
+        weather_section,
+        irrigation_section,
+        scan_section,
+        treatment_section,
+        older_summary,
+        reinspection_note,
     )
 
-    # Persist both user message and assistant reply in chat_messages.
+    return {
+        "conv_id": conv_id,
+        "user_text": user_text,
+        "farm_context": farm_context,
+        "history": history,
+        "image_bytes": image_bytes,
+        "image_mime_type": image_mime_type,
+        "has_scan": bool(payload.scan_id or image_bytes),
+    }
+
+
+async def _persist_turn(
+    db: SupabaseRestClient,
+    user: AuthenticatedUser,
+    conv_id: str,
+    user_text: str,
+    reply_text: str,
+) -> None:
     await db.request(
         "POST",
         table_name(user, "chat_messages"),
@@ -324,8 +336,134 @@ async def chat_with_farmbrain(
         },
     )
 
+
+@router.post("/chat", response_model=FarmBrainChatResponse)
+async def chat_with_farmbrain(
+    payload: FarmBrainChatRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: SupabaseRestClient = Depends(get_supabase_client),
+    gemini: GeminiChatService = Depends(get_gemini_service),
+    weather_provider: OpenMeteoClient = Depends(get_open_meteo_client),
+    weather_cache: WeatherCache = Depends(get_weather_cache),
+) -> FarmBrainChatResponse:
+    """Send a message to FarmBrain AI with farm/plot/irrigation context and persist history."""
+    turn = await _prepare_chat_turn(payload, user, db, weather_provider, weather_cache)
+    include_followups = payload.response_style != "spoken"
+
+    if isinstance(gemini, GeminiChatService):
+        raw_reply = await gemini.generate_reply(
+            user_message=turn["user_text"],
+            farm_context=turn["farm_context"],
+            history=turn["history"],
+            image_bytes=turn["image_bytes"],
+            image_mime_type=turn["image_mime_type"],
+            response_style=payload.response_style,
+            has_scan=turn["has_scan"],
+            include_followups=include_followups,
+        )
+    else:
+        raw_reply = await gemini.generate_reply(
+            user_message=turn["user_text"],
+            farm_context=turn["farm_context"],
+            history=turn["history"],
+            image_bytes=turn["image_bytes"],
+            image_mime_type=turn["image_mime_type"],
+            response_style=payload.response_style,
+        )
+
+    reply_text, follow_ups = parse_followups(raw_reply)
+    await _persist_turn(db, user, turn["conv_id"], turn["user_text"], reply_text)
+
     return FarmBrainChatResponse(
         reply=reply_text,
-        conversation_id=conv_id,
+        conversation_id=turn["conv_id"],
         source="gemini",
+        follow_ups=follow_ups,
+    )
+
+
+@router.post("/chat/stream")
+async def stream_chat_with_farmbrain(
+    payload: FarmBrainChatRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: SupabaseRestClient = Depends(get_supabase_client),
+    gemini: GeminiChatService = Depends(get_gemini_service),
+    weather_provider: OpenMeteoClient = Depends(get_open_meteo_client),
+    weather_cache: WeatherCache = Depends(get_weather_cache),
+) -> StreamingResponse:
+    """Stream FarmBrain AI reply over Server-Sent Events (SSE), with graceful fallback."""
+    turn = await _prepare_chat_turn(payload, user, db, weather_provider, weather_cache)
+
+    async def event_stream() -> AsyncIterator[str]:
+        try:
+            if hasattr(gemini, "stream_reply"):
+                final_reply = ""
+                follow_ups: list[str] = []
+                async for event in gemini.stream_reply(
+                    user_message=turn["user_text"],
+                    farm_context=turn["farm_context"],
+                    history=turn["history"],
+                    image_bytes=turn["image_bytes"],
+                    image_mime_type=turn["image_mime_type"],
+                    response_style=payload.response_style,
+                    has_scan=turn["has_scan"],
+                ):
+                    etype = event.get("type")
+                    if etype == "token":
+                        yield f"data: {json.dumps({'type': 'token', 'text': event['text']})}\n\n"
+                    elif etype == "done":
+                        final_reply = str(event.get("reply") or "")
+                        follow_ups = list(event.get("follow_ups") or [])
+                await _persist_turn(db, user, turn["conv_id"], turn["user_text"], final_reply)
+                done_payload = {
+                    "type": "done",
+                    "reply": final_reply,
+                    "conversation_id": turn["conv_id"],
+                    "follow_ups": follow_ups,
+                    "source": "gemini",
+                }
+                yield f"data: {json.dumps(done_payload)}\n\n"
+            else:
+                raw_reply = await gemini.generate_reply(
+                    user_message=turn["user_text"],
+                    farm_context=turn["farm_context"],
+                    history=turn["history"],
+                    image_bytes=turn["image_bytes"],
+                    image_mime_type=turn["image_mime_type"],
+                    response_style=payload.response_style,
+                )
+                reply_text, follow_ups = parse_followups(raw_reply)
+                yield f"data: {json.dumps({'type': 'token', 'text': reply_text})}\n\n"
+                await _persist_turn(db, user, turn["conv_id"], turn["user_text"], reply_text)
+                done_payload = {
+                    "type": "done",
+                    "reply": reply_text,
+                    "conversation_id": turn["conv_id"],
+                    "follow_ups": follow_ups,
+                    "source": "gemini",
+                }
+                yield f"data: {json.dumps(done_payload)}\n\n"
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
+            err_payload = {
+                "type": "error",
+                "code": detail.get("code", "gemini_error"),
+                "message": detail.get("message", "AI service failed to respond. Please try again."),
+            }
+            yield f"data: {json.dumps(err_payload)}\n\n"
+        except Exception:
+            err_payload = {
+                "type": "error",
+                "code": "gemini_error",
+                "message": "AI service failed to respond. Please try again.",
+            }
+            yield f"data: {json.dumps(err_payload)}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )

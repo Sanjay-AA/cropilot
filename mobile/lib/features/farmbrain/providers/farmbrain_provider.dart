@@ -187,21 +187,179 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
     String? attachedScanDate,
     String responseStyle = 'default',
   }) async {
+    final api = ref.read(apiClientProvider);
+    final farmId = ref.read(myFarmProvider).value?.primaryFarm?.id;
+    final body = <String, dynamic>{
+      'message': prompt,
+      if (conversationId != null && conversationId.isNotEmpty)
+        'conversation_id': conversationId,
+      if (scanId != null && scanId.isNotEmpty) 'scan_id': scanId,
+      if (farmId != null && farmId.isNotEmpty) 'farm_id': farmId,
+      if (responseStyle != 'default') 'response_style': responseStyle,
+    };
+
+    var receivedAnyToken = false;
+    final streamMsgId = 'ai-${DateTime.now().millisecondsSinceEpoch}';
+    var streamedText = '';
+
     try {
-      final api = ref.read(apiClientProvider);
-      final farmId = ref.read(myFarmProvider).value?.primaryFarm?.id;
+      await for (final event in api.postSse(
+        '/api/v1/farmbrain/chat/stream',
+        body,
+        timeoutOverride: const Duration(seconds: 40),
+      )) {
+        final type = asNullableString(event['type']);
+        if (type == 'token') {
+          final chunk = asNullableString(event['text']) ?? '';
+          if (chunk.isEmpty) continue;
+          receivedAnyToken = true;
+          streamedText += chunk;
+          final partialMsg = ChatMessage(
+            id: streamMsgId,
+            conversationId: conversationId ?? '',
+            role: 'assistant',
+            content: streamedText,
+            sourceLabel: 'gemini',
+          );
+          state = AsyncData(
+            FarmBrainState(
+              messages: [...messagesWithUser, partialMsg],
+              conversationId: conversationId,
+              isSending: true,
+              attachedScanId: scanId,
+              attachedScanDate: attachedScanDate,
+            ),
+          );
+        } else if (type == 'done') {
+          final finalReply = asNullableString(event['reply']) ?? streamedText;
+          final finalConvId = asNullableString(event['conversation_id']) ?? conversationId ?? '';
+          final rawFollowUps = event['follow_ups'];
+          final followUps = rawFollowUps is List
+              ? rawFollowUps.whereType<String>().where((s) => s.trim().isNotEmpty).toList()
+              : const <String>[];
+          final assistantMsg = ChatMessage(
+            id: streamMsgId,
+            conversationId: finalConvId,
+            role: 'assistant',
+            content: finalReply,
+            sourceLabel: asNullableString(event['source']) ?? 'gemini',
+            followUps: followUps,
+          );
+          state = AsyncData(
+            FarmBrainState(
+              messages: [...messagesWithUser, assistantMsg],
+              conversationId: finalConvId,
+              isSending: false,
+              attachedScanId: scanId,
+              attachedScanDate: attachedScanDate,
+            ),
+          );
+          return finalReply;
+        } else if (type == 'error') {
+          throw ApiException(
+            code: asNullableString(event['code']) ?? 'gemini_error',
+            message: asNullableString(event['message']) ?? 'AI service failed to respond.',
+          );
+        }
+      }
+      if (receivedAnyToken && streamedText.isNotEmpty) {
+        final assistantMsg = ChatMessage(
+          id: streamMsgId,
+          conversationId: conversationId ?? '',
+          role: 'assistant',
+          content: streamedText,
+          sourceLabel: 'gemini',
+        );
+        state = AsyncData(
+          FarmBrainState(
+            messages: [...messagesWithUser, assistantMsg],
+            conversationId: conversationId,
+            isSending: false,
+            attachedScanId: scanId,
+            attachedScanDate: attachedScanDate,
+          ),
+        );
+        return streamedText;
+      }
+    } on ApiException catch (e) {
+      // Fall back to standard JSON endpoint only if stream endpoint isn't available yet
+      if (!receivedAnyToken && (e.statusCode == 404 || e.statusCode == 405)) {
+        return _dispatchJsonFallback(
+          api,
+          body,
+          prompt,
+          messagesWithUser,
+          conversationId,
+          scanId: scanId,
+          attachedScanDate: attachedScanDate,
+        );
+      }
+      final friendly = e.code == 'gemini_rate_limit' || e.statusCode == 429
+          ? 'AI is busy, try again'
+          : e.message;
+      state = AsyncData(
+        FarmBrainState(
+          messages: messagesWithUser,
+          conversationId: conversationId,
+          isSending: false,
+          sendError: friendly,
+          failedPrompt: prompt,
+          attachedScanId: scanId,
+          attachedScanDate: attachedScanDate,
+        ),
+      );
+      return null;
+    } catch (_) {
+      if (!receivedAnyToken) {
+        return _dispatchJsonFallback(
+          api,
+          body,
+          prompt,
+          messagesWithUser,
+          conversationId,
+          scanId: scanId,
+          attachedScanDate: attachedScanDate,
+        );
+      }
+      state = AsyncData(
+        FarmBrainState(
+          messages: messagesWithUser,
+          conversationId: conversationId,
+          isSending: false,
+          sendError: 'Unable to reach FarmBrain AI. Please retry.',
+          failedPrompt: prompt,
+          attachedScanId: scanId,
+          attachedScanDate: attachedScanDate,
+        ),
+      );
+      return null;
+    }
+
+    return _dispatchJsonFallback(
+      api,
+      body,
+      prompt,
+      messagesWithUser,
+      conversationId,
+      scanId: scanId,
+      attachedScanDate: attachedScanDate,
+    );
+  }
+
+  Future<String?> _dispatchJsonFallback(
+    ApiClient api,
+    Map<String, dynamic> body,
+    String prompt,
+    List<ChatMessage> messagesWithUser,
+    String? conversationId, {
+    String? scanId,
+    String? attachedScanDate,
+  }) async {
+    try {
       final json = await api.postJson(
         '/api/v1/farmbrain/chat',
-        {
-          'message': prompt,
-          if (conversationId != null && conversationId.isNotEmpty)
-            'conversation_id': conversationId,
-          if (scanId != null && scanId.isNotEmpty) 'scan_id': scanId,
-          if (farmId != null && farmId.isNotEmpty) 'farm_id': farmId,
-          if (responseStyle != 'default') 'response_style': responseStyle,
-        },
-        // Backend Gemini timeout is 20s; allow 25s so clean error JSON arrives.
-        timeoutOverride: const Duration(seconds: 25),
+        body,
+        timeoutOverride: const Duration(seconds: 40),
       );
       final reply = ChatReply.fromJson(json);
       final assistantMsg = ChatMessage(
@@ -210,6 +368,7 @@ class FarmBrainNotifier extends AsyncNotifier<FarmBrainState> {
         role: 'assistant',
         content: reply.reply,
         sourceLabel: reply.source ?? 'gemini',
+        followUps: reply.followUps,
       );
 
       state = AsyncData(

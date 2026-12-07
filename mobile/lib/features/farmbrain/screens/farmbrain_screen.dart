@@ -419,34 +419,43 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
 
         // Messages List
         Expanded(
-          child: ListView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            itemCount: chatState.messages.length +
-                (chatState.isSending ? 1 : 0) +
-                (chatState.sendError != null ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index < chatState.messages.length) {
-                final msg = chatState.messages[index];
-                return _MessageBubble(
-                  message: msg,
-                  onSpeak: msg.isUser
-                      ? null
-                      : () async {
-                          setState(() => _isSpeaking = true);
-                          await ref
-                              .read(voiceServiceProvider)
-                              .speak(msg.content, language: _voiceLang);
-                          if (mounted) setState(() => _isSpeaking = false);
-                        },
-                );
-              }
-              if (chatState.isSending && index == chatState.messages.length) {
-                return const _TypingIndicatorBubble();
-              }
-              return ErrorRetryCard(
-                message: chatState.sendError ?? 'Request failed.',
-                onRetry: () => ref.read(farmBrainProvider.notifier).retryLastMessage(),
+          child: Builder(
+            builder: (context) {
+              final showTypingIndicator = chatState.isSending &&
+                  (chatState.messages.isEmpty || chatState.messages.last.isUser);
+              return ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                itemCount: chatState.messages.length +
+                    (showTypingIndicator ? 1 : 0) +
+                    (chatState.sendError != null ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index < chatState.messages.length) {
+                    final msg = chatState.messages[index];
+                    return _MessageBubble(
+                      message: msg,
+                      onFollowUpTap: chatState.isSending
+                          ? null
+                          : (question) => _send(question),
+                      onSpeak: msg.isUser
+                          ? null
+                          : () async {
+                              setState(() => _isSpeaking = true);
+                              await ref
+                                  .read(voiceServiceProvider)
+                                  .speak(msg.content, language: _voiceLang);
+                              if (mounted) setState(() => _isSpeaking = false);
+                            },
+                    );
+                  }
+                  if (showTypingIndicator && index == chatState.messages.length) {
+                    return const _TypingIndicatorBubble();
+                  }
+                  return ErrorRetryCard(
+                    message: chatState.sendError ?? 'Request failed.',
+                    onRetry: () => ref.read(farmBrainProvider.notifier).retryLastMessage(),
+                  );
+                },
               );
             },
           ),
@@ -660,10 +669,15 @@ class _ContextPill extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message, this.onSpeak});
+  const _MessageBubble({
+    required this.message,
+    this.onSpeak,
+    this.onFollowUpTap,
+  });
 
   final ChatMessage message;
   final VoidCallback? onSpeak;
+  final void Function(String question)? onFollowUpTap;
 
   @override
   Widget build(BuildContext context) {
@@ -735,6 +749,31 @@ class _MessageBubble extends StatelessWidget {
                 color: AppColors.textPrimary,
               ),
             ),
+            if (message.followUps.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final q in message.followUps.take(3))
+                    ActionChip(
+                      label: Text(
+                        q,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      backgroundColor: AppColors.primaryTint,
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      onPressed: onFollowUpTap == null ? null : () => onFollowUpTap!(q),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

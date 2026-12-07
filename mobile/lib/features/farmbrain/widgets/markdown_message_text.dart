@@ -60,6 +60,22 @@ class MarkdownMessageText extends StatelessWidget {
       );
     }
 
+    // Numbered lists (1. item)
+    final numMatch = RegExp(r'^(\d+\.)\s+(.*)$').firstMatch(trimmed);
+    if (numMatch != null) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${numMatch.group(1)} ', style: baseStyle.copyWith(fontWeight: FontWeight.w700)),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: _parseInline(numMatch.group(2) ?? '', baseStyle)),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Text.rich(
       TextSpan(children: _parseInline(rawLine, baseStyle)),
     );

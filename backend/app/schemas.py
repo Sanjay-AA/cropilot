@@ -83,6 +83,7 @@ class FarmBrainChatResponse(BaseModel):
     reply: str
     conversation_id: str
     source: str = "gemini"
+    follow_ups: list[str] = Field(default_factory=list)
 
 
 class ChatMessageOut(BaseModel):

@@ -172,10 +172,8 @@ def test_scan_no_entry_fallback_for_unknown_issue() -> None:
 
 
 def test_farmbrain_treatment_grounding_and_refusal_instruction() -> None:
-    assert (
-        "NEVER state a concentration, dose, or mixing rate that is not in the"
-        in SYSTEM_INSTRUCTION
-    )
+    assert "TREATMENT_REFERENCE" in SYSTEM_INSTRUCTION
+    assert "NEVER invent, recall from memory, or estimate any" in SYSTEM_INSTRUCTION
 
     db = FakeSupabaseTreatments(
         guidelines=[
@@ -231,7 +229,7 @@ def test_farmbrain_treatment_grounding_and_refusal_instruction() -> None:
             json={"message": "What treatment can I use?", "scan_id": "scan-eb"},
         )
         assert res.status_code == 200
-        assert "Verified Treatment Guidelines" in gemini.last_context
+        assert "TREATMENT_REFERENCE" in gemini.last_context
         assert "Mancozeb 75% WP foliar spray" in gemini.last_context
         assert "TNAU Agritech Portal" in gemini.last_context
 

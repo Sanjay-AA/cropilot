@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     # Google Gemini API settings (used only on the backend)
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    gemini_reasoning_model: str = "gemini-3.5-flash"
+    farmbrain_temperature: float = 0.4
+    farmbrain_max_output_tokens: int = 1600
+    farmbrain_spoken_max_output_tokens: int = 400
+    farmbrain_thinking_budget: int = 256
+    farmbrain_timeout_seconds: float = 45.0
 
     # Dedicated demo user credentials (kept strictly on backend, never in mobile app)
     demo_user_email: str = "demo@cropilot.in"

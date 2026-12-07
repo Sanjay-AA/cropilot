@@ -174,7 +174,7 @@ def test_farmbrain_chat_empty_farm() -> None:
     try:
         res = client.post("/api/v1/farmbrain/chat", json={"message": "Hello"})
         assert res.status_code == 200
-        assert "no registered farm or plots yet" in gemini.last_call["farm_context"]
+        assert "No registered farm yet." in gemini.last_call["farm_context"]
     finally:
         app.dependency_overrides.clear()
 
@@ -308,12 +308,13 @@ def test_farmbrain_context_includes_scans_weather_irrigation() -> None:
         )
         assert res.status_code == 200
         ctx = gemini.last_call["farm_context"]
-        assert "Crop Doctor Scans (AI-suggested, not a confirmed diagnosis)" in ctx
+        assert "SCANS (AI-suggested, not a confirmed diagnosis):" in ctx
         assert "Yellowing lower leaves" in ctx
-        assert "Weather Context: source=live" in ctx
+        assert "WEATHER:" in ctx
+        assert "source=live" in ctx
         assert "Next 24h:" in ctx
         assert "7-Day Outlook:" in ctx
-        assert "Irrigation Context (model estimates are NOT sensor readings)" in ctx
+        assert "IRRIGATION (model estimates are NOT sensor readings):" in ctx
         assert "Last Irrigation (source: your log)" in ctx
         assert "[source: model estimate]" in ctx
         assert gemini.last_call["image_bytes"] is None
@@ -420,7 +421,8 @@ def test_farmbrain_stale_weather_is_labelled() -> None:
         res = client.post("/api/v1/farmbrain/chat", json={"message": "Should I irrigate?"})
         assert res.status_code == 200
         ctx = gemini.last_call["farm_context"]
-        assert "Weather Context: source=cached" in ctx
+        assert "WEATHER:" in ctx
+        assert "source=cached" in ctx
         assert "stale=True" in ctx
         assert "Weather is cached/stale" in ctx
     finally:
@@ -443,5 +445,267 @@ def test_farmbrain_chat_spoken_response_style() -> None:
         )
         assert res.status_code == 200
         assert gemini.last_call["response_style"] == "spoken"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_context_derived_fields_and_conversation_summary() -> None:
+    from datetime import date
+
+    from app.farmbrain.context import (
+        build_conversation_summary,
+        build_farm_context,
+        build_weather_context,
+        compute_days_after_sowing,
+    )
+
+    ref_today = date(2026, 12, 7)
+    assert compute_days_after_sowing("2026-10-26", today=ref_today) == 42
+    assert compute_days_after_sowing("invalid-date", today=ref_today) is None
+
+    farm_ctx = build_farm_context(
+        [
+            {
+                "name": "Cauvery Farm",
+                "location": "Erode, Tamil Nadu",
+                "total_area": 3.0,
+                "area_unit": "acres",
+            }
+        ],
+        [
+            {
+                "name": "Plot A",
+                "crop": "Tomato",
+                "area": 1.5,
+                "area_unit": "acres",
+                "growth_stage": "flowering",
+                "sowing_date": "2026-10-26",
+            }
+        ],
+        today=ref_today,
+    )
+    assert "FARM:" in farm_ctx
+    assert "PLOTS:" in farm_ctx
+    assert "days_after_sowing=42" in farm_ctx
+
+    w_ctx = build_weather_context(
+        {
+            "source": "live",
+            "fetched_at": "2026-12-07T08:00:00Z",
+            "stale": False,
+            "has_coordinates": True,
+            "past_3_days_rain_mm": 6.5,
+            "current": {
+                "temperature_c": 30.0,
+                "humidity_pct": 65,
+                "precipitation_mm": 0.0,
+                "wind_speed_kmh": 9,
+                "condition": "Clear",
+            },
+            "hourly": [],
+            "daily": [
+                {
+                    "date": "2026-12-07",
+                    "temp_min_c": 22.0,
+                    "temp_max_c": 31.0,
+                    "precipitation_sum_mm": 1.0,
+                    "wind_speed_max_kmh": 10,
+                },
+                {
+                    "date": "2026-12-08",
+                    "temp_min_c": 20.0,
+                    "temp_max_c": 35.0,
+                    "precipitation_sum_mm": 2.5,
+                    "wind_speed_max_kmh": 12,
+                },
+                {
+                    "date": "2026-12-09",
+                    "temp_min_c": 23.0,
+                    "temp_max_c": 30.0,
+                    "precipitation_sum_mm": 4.0,
+                    "wind_speed_max_kmh": 11,
+                },
+            ],
+        },
+        [],
+    )
+    assert "past_3d_rain=6.5 mm" in w_ctx
+    assert "next_3d_rain=7.5 mm" in w_ctx
+    assert "hottest_day=2026-12-08 (35.0°C)" in w_ctx
+    assert "coldest_day=2026-12-08 (20.0°C)" in w_ctx
+
+    summary = build_conversation_summary(
+        [
+            {"role": "user", "content": "How is my tomato crop?"},
+            {"role": "assistant", "content": "Your tomato crop is at flowering."},
+        ]
+    )
+    assert "CONVERSATION SUMMARY" in summary
+    assert "Farmer: How is my tomato crop?" in summary
+
+
+def test_model_routing_and_rate_limit_fallback(monkeypatch: Any) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from google.genai import errors as genai_errors
+
+    from app.config import Settings
+    from app.services.gemini_service import GeminiChatService, select_model_tier
+
+    assert select_model_tier("Hello!") == "fast"
+    assert select_model_tier("Vanakkam") == "fast"
+    assert select_model_tier("Should I irrigate my tomato plot today?") == "reasoning"
+    assert select_model_tier("Check this", has_scan=True) == "reasoning"
+
+    called_models: list[str] = []
+
+    class FakeModels:
+        def generate_content(self, *, model: str, contents: Any, config: Any) -> Any:
+            called_models.append(model)
+            if model == "gemini-3.5-flash":
+                raise genai_errors.APIError(429, {"error": {"message": "RESOURCE_EXHAUSTED"}})
+            return SimpleNamespace(
+                text="Fallback reply from fast model.",
+                candidates=[SimpleNamespace(finish_reason="STOP")],
+            )
+
+    class FakeClient:
+        def __init__(self, api_key: str) -> None:
+            self.models = FakeModels()
+
+    monkeypatch.setattr("app.services.gemini_service.genai.Client", FakeClient)
+
+    svc = GeminiChatService(
+        Settings(
+            gemini_api_key="test-key-123",
+            gemini_fast_model="gemini-3.5-flash-lite",
+            gemini_reasoning_model="gemini-3.5-flash",
+        )
+    )
+    reply = asyncio.run(
+        svc.generate_reply(
+            user_message="Should I spray my tomato leaves today?",
+            farm_context="FARM:\n- Test",
+            history=[],
+        )
+    )
+    assert called_models == ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    assert "Fallback reply from fast model." in reply
+
+
+def test_truncation_detection_and_continuation(monkeypatch: Any) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.config import Settings
+    from app.services.gemini_service import GeminiChatService, is_truncated_reply
+
+    assert is_truncated_reply("This sentence is complete.") is False
+    assert is_truncated_reply("This sentence stopped mid", finish_reason="MAX_TOKENS") is True
+    assert (
+        is_truncated_reply("This sentence clearly stopped right in the middle without ending")
+        is True
+    )
+
+    calls: list[int] = []
+
+    class FakeModels:
+        def generate_content(self, *, model: str, contents: Any, config: Any) -> Any:
+            calls.append(1)
+            if len(calls) == 1:
+                return SimpleNamespace(
+                    text="Water your tomato plot early in the morning to reduce evaporation and",
+                    candidates=[SimpleNamespace(finish_reason="MAX_TOKENS")],
+                )
+            return SimpleNamespace(
+                text="avoid leaf wetness overnight.",
+                candidates=[SimpleNamespace(finish_reason="STOP")],
+            )
+
+    class FakeClient:
+        def __init__(self, api_key: str) -> None:
+            self.models = FakeModels()
+
+    monkeypatch.setattr("app.services.gemini_service.genai.Client", FakeClient)
+
+    svc = GeminiChatService(
+        Settings(
+            gemini_api_key="test-key-123",
+            gemini_fast_model="gemini-3.5-flash-lite",
+            gemini_reasoning_model="gemini-3.5-flash",
+        )
+    )
+    reply = asyncio.run(
+        svc.generate_reply(
+            user_message="Should I irrigate my tomato crop?",
+            farm_context="FARM:\n- Test",
+            history=[],
+        )
+    )
+    assert len(calls) == 2
+    assert reply.endswith("avoid leaf wetness overnight.")
+
+
+def test_farmbrain_streaming_and_followups(monkeypatch: Any) -> None:
+    import json as json_mod
+    from types import SimpleNamespace
+
+    from app.config import Settings
+    from app.services.gemini_service import GeminiChatService, parse_followups
+
+    clean, fups = parse_followups(
+        "Irrigate tomorrow morning.\n\n---FOLLOWUPS---\n"
+        "How many minutes should I run drip?\nWhen is rain expected?"
+    )
+    assert clean == "Irrigate tomorrow morning."
+    assert fups == ["How many minutes should I run drip?", "When is rain expected?"]
+
+    class FakeModels:
+        def generate_content_stream(self, *, model: str, contents: Any, config: Any) -> list[Any]:
+            return [
+                SimpleNamespace(text="Water your Tomato plot "),
+                SimpleNamespace(text="early tomorrow morning.\n\n---FOLLOWUPS---\n"),
+                SimpleNamespace(text="How long to run drip?\nCheck 7-day rain?"),
+            ]
+
+    class FakeClient:
+        def __init__(self, api_key: str) -> None:
+            self.models = FakeModels()
+
+    monkeypatch.setattr("app.services.gemini_service.genai.Client", FakeClient)
+
+    db = FakeSupabaseForChat(has_farm=True)
+    svc = GeminiChatService(
+        Settings(
+            gemini_api_key="test-key-123",
+            gemini_fast_model="gemini-3.5-flash-lite",
+            gemini_reasoning_model="gemini-3.5-flash",
+        )
+    )
+    app.dependency_overrides[get_current_user] = _fake_user
+    app.dependency_overrides[get_supabase_client] = lambda: db
+    app.dependency_overrides[get_gemini_service] = lambda: svc
+    client = TestClient(app)
+
+    try:
+        res = client.post(
+            "/api/v1/farmbrain/chat/stream",
+            json={"message": "Should I irrigate my tomato plot?", "conversation_id": "conv-stream"},
+        )
+        assert res.status_code == 200
+        events = [
+            json_mod.loads(line[5:].strip())
+            for line in res.text.splitlines()
+            if line.startswith("data:")
+        ]
+        token_text = "".join(e["text"] for e in events if e.get("type") == "token")
+        done_events = [e for e in events if e.get("type") == "done"]
+        assert "Water your Tomato plot early tomorrow morning." in token_text
+        assert "---FOLLOWUPS---" not in token_text
+        assert len(done_events) == 1
+        assert done_events[0]["follow_ups"] == ["How long to run drip?", "Check 7-day rain?"]
+        assert len(db.saved_messages) == 2
+        assert db.saved_messages[1]["content"] == "Water your Tomato plot early tomorrow morning."
     finally:
         app.dependency_overrides.clear()

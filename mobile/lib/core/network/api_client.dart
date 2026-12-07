@@ -113,6 +113,71 @@ class ApiClient {
     );
   }
 
+  /// Stream Server-Sent Events (SSE) JSON payloads from a POST endpoint.
+  Stream<Map<String, dynamic>> postSse(
+    String path,
+    Map<String, dynamic> body, {
+    Duration? timeoutOverride,
+  }) async* {
+    final request = http.Request('POST', _buildUri(path));
+    final headers = _buildHeaders(hasBody: true);
+    headers['Accept'] = 'text/event-stream';
+    request.headers.addAll(headers);
+    request.body = jsonEncode(body);
+
+    final effectiveTimeout = timeoutOverride ?? _timeout;
+    final http.StreamedResponse response;
+    try {
+      response = await _httpClient.send(request).timeout(effectiveTimeout);
+    } on TimeoutException {
+      throw const ApiException(
+        code: 'timeout',
+        message: 'Request timed out. Please try again.',
+      );
+    } on SocketException {
+      throw const ApiException(
+        code: 'network_error',
+        message: 'Cannot reach the server. Check your internet connection.',
+      );
+    }
+
+    if (response.statusCode >= 400) {
+      final rawBody = await response.stream.bytesToString();
+      String code = 'http_${response.statusCode}';
+      String message = 'Request failed with status ${response.statusCode}.';
+      try {
+        final decoded = jsonDecode(rawBody);
+        if (decoded is Map<String, dynamic>) {
+          final detail = decoded['detail'];
+          if (detail is Map<String, dynamic>) {
+            code = asNullableString(detail['code']) ?? code;
+            message = asNullableString(detail['message']) ?? message;
+          } else if (detail is String && detail.isNotEmpty) {
+            message = detail;
+          }
+        }
+      } catch (_) {}
+      throw ApiException(code: code, message: message, statusCode: response.statusCode);
+    }
+
+    final lines = response.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    await for (final line in lines) {
+      if (!line.startsWith('data:')) continue;
+      final jsonStr = line.substring(5).trim();
+      if (jsonStr.isEmpty) continue;
+      try {
+        final decoded = jsonDecode(jsonStr);
+        if (decoded is Map<String, dynamic>) {
+          yield decoded;
+        }
+      } catch (_) {
+        // Ignore malformed SSE chunks
+      }
+    }
+  }
+
   Future<Map<String, dynamic>> patchJson(path, Map<String, dynamic> body) async {
     final raw = await _send(
       () => _httpClient.patch(
