@@ -167,11 +167,34 @@ class CropDoctorService:
         self._api_key = settings.gemini_api_key.strip()
         self._model = settings.gemini_model.strip()
 
-    async def _call_gemini_once(self, image_bytes: bytes, mime_type: str, crop: str) -> str:
+    async def _call_gemini_once(
+        self,
+        image_bytes: bytes,
+        mime_type: str,
+        crop: str,
+        language: str = "en",
+    ) -> str:
         vocab = allowed_issue_keys_for_crop(crop)
         vocab_lines = "\n".join(f"- {k}: {v}" for k, v in vocab.items())
+        lang_instruction = {
+            "ta": (
+                "Write visible_symptoms, possible_issues[].reason, general_care_tips, and "
+                "see_expert_reason in simple everyday Tamil (Tamil script) using Western digits. "
+                "Keep issue_key and image_quality in English exactly as specified."
+            ),
+            "hi": (
+                "Write visible_symptoms, possible_issues[].reason, general_care_tips, and "
+                "see_expert_reason in simple everyday Hindi (Devanagari script) using Western "
+                "digits. Keep issue_key and image_quality in English exactly as specified."
+            ),
+        }.get(
+            language,
+            "Write visible_symptoms, possible_issues[].reason, general_care_tips, and "
+            "see_expert_reason in clear, simple English.",
+        )
         prompt = (
             f"Selected crop: {crop}. Inspect this leaf image and return JSON only.\n"
+            f"{lang_instruction}\n"
             f"Allowed issue_keys for {crop}:\n{vocab_lines}"
         )
         contents = [
@@ -207,6 +230,7 @@ class CropDoctorService:
         image_bytes: bytes,
         crop: str,
         mime_type: str = "image/jpeg",
+        language: str = "en",
     ) -> VisionScanResult:
         if not self._api_key or self._api_key == "your-gemini-api-key":
             raise HTTPException(
@@ -220,7 +244,9 @@ class CropDoctorService:
         last_parse_error: Exception | None = None
         for _attempt in range(2):
             try:
-                raw_text = await self._call_gemini_once(image_bytes, mime_type, crop)
+                raw_text = await self._call_gemini_once(
+                    image_bytes, mime_type, crop, language
+                )
             except TimeoutError as exc:
                 raise HTTPException(
                     status_code=status.HTTP_504_GATEWAY_TIMEOUT,

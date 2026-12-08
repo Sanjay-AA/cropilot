@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../models/farm_models.dart';
 import '../providers/my_farm_provider.dart';
 import '../widgets/my_farm_components.dart';
@@ -43,7 +44,7 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.eco_rounded, color: AppColors.primary, size: 22),
+                    Icon(Icons.eco_rounded, color: context.appColors.primary, size: 22),
                     const SizedBox(width: 8),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,10 +55,32 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
                     ),
                   ],
                 ),
-                IconButton(
-                  tooltip: 'Sign Out',
-                  onPressed: () => ref.read(supabaseClientProvider).auth.signOut(),
-                  icon: const Icon(Icons.logout_rounded, color: AppColors.textMuted, size: 20),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: Localizations.of<AppLocalizations>(
+                            context,
+                            AppLocalizations,
+                          )?.settingsTitle ??
+                          'Settings',
+                      onPressed: () => context.push('/settings'),
+                      icon: Icon(
+                        Icons.settings_outlined,
+                        color: context.appColors.textMuted,
+                        size: 21,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Sign Out',
+                      onPressed: () => ref.read(supabaseClientProvider).auth.signOut(),
+                      icon: Icon(
+                        Icons.logout_rounded,
+                        color: context.appColors.textMuted,
+                        size: 20,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -67,7 +90,14 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Your Farm', style: textTheme.headlineMedium),
+                Flexible(
+                  child: Text(
+                    Localizations.of<AppLocalizations>(context, AppLocalizations)?.myFarmTitle ??
+                        'Your Farm',
+                    style: textTheme.headlineMedium,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (farmAsync.value?.primaryFarm != null)
                   ElevatedButton.icon(
                     onPressed: () => context.push(
@@ -149,10 +179,10 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
                   Expanded(
                     child: Text(
                       farm.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: context.appColors.textPrimary,
                       ),
                     ),
                   ),
@@ -173,12 +203,12 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, 30),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Edit Farm Details →',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: context.appColors.primary,
                       ),
                     ),
                   ),
@@ -198,11 +228,18 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Field Monitoring', style: textTheme.titleMedium),
-                    const StatusPill(
+                    Expanded(
+                      child: Text(
+                        'Field Monitoring',
+                        style: textTheme.titleMedium,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatusPill(
                       label: 'No sensors',
-                      backgroundColor: AppColors.bgSoft,
-                      textColor: AppColors.textMuted,
+                      backgroundColor: context.appColors.surfaceSoft,
+                      textColor: context.appColors.textMuted,
                     ),
                   ],
                 ),
@@ -244,7 +281,13 @@ class _MyFarmOverviewScreenState extends ConsumerState<MyFarmOverviewScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Your Plots', style: textTheme.titleLarge),
+            Expanded(
+              child: Text(
+                'Your Plots',
+                style: textTheme.titleLarge,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             TextButton(
               onPressed: () => context.push(
                 '/my-farm/add-plot',

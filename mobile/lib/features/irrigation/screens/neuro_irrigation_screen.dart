@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/l10n/backend_l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../../weather/providers/weather_provider.dart';
@@ -168,16 +170,19 @@ class NeuroIrrigationScreen extends ConsumerWidget {
     final selectedFarmId = ref.watch(selectedWeatherFarmIdProvider);
     final textTheme = Theme.of(context).textTheme;
 
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final c = context.appColors;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('NeuroIrrigation', style: textTheme.titleLarge),
-        backgroundColor: AppColors.bgApp,
+        title: Text(l10n?.irrigationTitle ?? 'NeuroIrrigation', style: textTheme.titleLarge),
+        backgroundColor: c.bgApp,
         elevation: 0,
       ),
       body: overviewAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => Center(child: CircularProgressIndicator(color: c.primary)),
         error: (err, _) {
-          final msg = err is ApiException ? err.message : 'Unable to load NeuroIrrigation.';
+          final msg = BackendL10n.apiError(context, err);
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: ErrorRetryCard(
@@ -198,13 +203,13 @@ class NeuroIrrigationScreen extends ConsumerWidget {
           final logSummary = overview.logSummary;
           final moistureText = overview.soilMoisturePct != null
               ? '${overview.soilMoisturePct!.toStringAsFixed(0)}%'
-              : 'Unavailable';
+              : (l10n?.src_unavailable ?? 'Unavailable');
           final waterTodayText = logSummary.waterTodayLitres != null
               ? '${logSummary.waterTodayLitres!.toStringAsFixed(0)} L'
-              : 'No irrigation logged';
+              : (l10n?.irrigationNoLogs ?? 'No irrigation logged');
           final lastText = logSummary.lastIrrigation != null
               ? _formatDate(logSummary.lastIrrigation!.irrigatedAt)
-              : 'No irrigation logged';
+              : (l10n?.irrigationNoLogs ?? 'No irrigation logged');
 
           return RefreshIndicator(
             color: AppColors.primary,
@@ -256,31 +261,35 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: _HeroMetric(
-                              label: 'Soil Moisture',
+                              label: l10n?.irrigation_soil_moisture ?? 'Soil Moisture',
                               value: moistureText,
                               source: overview.soilSource == 'Demo'
-                                  ? 'Demo'
+                                  ? (l10n?.src_demo ?? 'Demo')
                                   : (overview.soilMoisturePct != null
-                                      ? 'Model estimate'
-                                      : 'Unavailable'),
+                                      ? (l10n?.irrigationModelEstimate ?? 'Model estimate')
+                                      : (l10n?.src_unavailable ?? 'Unavailable')),
                               smallValue: overview.soilMoisturePct == null,
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: _HeroMetric(
-                              label: 'Water Today',
+                              label: l10n?.irrigation_water_today ?? 'Water Today',
                               value: waterTodayText,
-                              source: overview.soilSource == 'Demo' ? 'Demo' : 'Your log',
+                              source: overview.soilSource == 'Demo'
+                                  ? (l10n?.src_demo ?? 'Demo')
+                                  : 'Your log',
                               smallValue: logSummary.waterTodayLitres == null,
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: _HeroMetric(
-                              label: 'Last Irrigation',
+                              label: l10n?.irrigation_last_irrigation ?? 'Last Irrigation',
                               value: lastText,
-                              source: overview.soilSource == 'Demo' ? 'Demo' : 'Your log',
+                              source: overview.soilSource == 'Demo'
+                                  ? (l10n?.src_demo ?? 'Demo')
+                                  : 'Your log',
                               smallValue: true,
                             ),
                           ),
@@ -332,18 +341,21 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                 ElevatedButton.icon(
                   onPressed: () => _showLogSheet(context, ref, overview),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Log Irrigation'),
+                  label: Text(l10n?.irrigation_log_btn ?? 'Log Irrigation'),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
                 // Irrigation Recommendations
                 SectionCard(
-                  backgroundColor: AppColors.primaryTint,
-                  borderColor: AppColors.primaryBorder,
+                  backgroundColor: c.primaryTint,
+                  borderColor: c.primaryBorder,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Irrigation Recommendation', style: textTheme.titleMedium),
+                      Text(
+                        l10n?.irrigation_recommendation ?? 'Irrigation Recommendation',
+                        style: textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 2),
                       Text(overview.defaultsNotice, style: textTheme.bodySmall),
                       const SizedBox(height: AppSpacing.md),
@@ -352,35 +364,50 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                           padding: const EdgeInsets.all(12),
                           margin: const EdgeInsets.only(bottom: 8),
                           decoration: BoxDecoration(
-                            color: AppColors.white,
+                            color: c.surface,
                             borderRadius: BorderRadius.circular(AppRadii.lg),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
                                 children: [
                                   Text(
-                                    '${rec.plotName ?? 'Farm'} · ${rec.crop ?? 'No crop'}',
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                    '${rec.plotName ?? 'Farm'} · ${BackendL10n.cropName(context, rec.crop)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
+                                    ),
                                   ),
-                                  StatusPill(label: rec.status.replaceAll('_', ' ').toUpperCase()),
+                                  StatusPill(label: BackendL10n.irrigationStatus(context, rec.status)),
                                 ],
                               ),
                               if (rec.depthRangeMm != null) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   'Suggested depth: ${rec.depthRangeMm} (${rec.source})',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryDark,
+                                    color: c.primaryDark,
                                   ),
                                 ),
                               ],
                               const SizedBox(height: 4),
-                              Text(rec.reason, style: textTheme.bodyMedium),
+                              Text(
+                                BackendL10n.irrigationReason(
+                                  context,
+                                  reasonCode: rec.reasonCode,
+                                  reasonParams: rec.reasonParams,
+                                  fallback: rec.reason,
+                                ),
+                                style: textTheme.bodyMedium,
+                              ),
                             ],
                           ),
                         ),
@@ -398,8 +425,14 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Moisture Trend (7 Days)', style: textTheme.titleMedium),
-                          const StatusPill(label: 'Model estimate'),
+                          Expanded(
+                            child: Text(
+                              l10n?.irrigation_moisture_trend ?? 'Moisture Trend (7 Days)',
+                              style: textTheme.titleMedium,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          StatusPill(label: l10n?.irrigationModelEstimate ?? 'Model estimate'),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -409,7 +442,10 @@ class NeuroIrrigationScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       if (overview.moistureTrend.isEmpty)
-                        Text('No modelled moisture trend available.', style: textTheme.bodySmall)
+                        Text(
+                          l10n?.irrigation_no_trend ?? 'No modelled moisture trend available.',
+                          style: textTheme.bodySmall,
+                        )
                       else
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,

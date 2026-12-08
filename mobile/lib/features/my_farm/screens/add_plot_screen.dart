@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/l10n/backend_l10n.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../models/farm_models.dart';
 import '../providers/my_farm_provider.dart';
 import '../widgets/my_farm_components.dart';
@@ -119,18 +121,27 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final c = context.appColors;
     final isEdit = widget.existingPlot != null;
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdit ? 'Edit Plot' : 'Add New Plot', style: textTheme.titleLarge),
-        backgroundColor: AppColors.bgApp,
+        title: Text(
+          isEdit
+              ? (l10n?.add_plot_edit_title ?? 'Edit Plot')
+              : (l10n?.add_plot_new_title ?? 'Add New Plot'),
+          style: textTheme.titleLarge,
+        ),
+        backgroundColor: c.bgApp,
         elevation: 0,
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: AppSpacing.lg),
-            child: Center(child: StatusPill(label: 'Step 2 of 2')),
+            padding: const EdgeInsets.only(right: AppSpacing.lg),
+            child: Center(
+              child: StatusPill(label: l10n?.add_plot_step ?? 'Step 2 of 2'),
+            ),
           ),
         ],
       ),
@@ -154,13 +165,15 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Plot Details', style: textTheme.titleMedium),
+                    Text(l10n?.add_plot_details ?? 'Plot Details', style: textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.md),
-                    Text('Plot Name *', style: textTheme.bodySmall),
+                    Text(l10n?.add_plot_name_label ?? 'Plot Name *', style: textTheme.bodySmall),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _nameController,
-                      decoration: const InputDecoration(hintText: 'e.g., North Field / Zone A'),
+                      decoration: InputDecoration(
+                        hintText: l10n?.add_plot_name_hint ?? 'e.g., North Field / Zone A',
+                      ),
                       validator: (v) =>
                           (v == null || v.trim().isEmpty) ? 'Plot name is required' : null,
                     ),
@@ -171,16 +184,18 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Plot Area *', style: textTheme.bodySmall),
+                              Text(l10n?.add_plot_area_label ?? 'Plot Area *', style: textTheme.bodySmall),
                               const SizedBox(height: 6),
                               TextFormField(
                                 controller: _areaController,
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                decoration: const InputDecoration(hintText: 'e.g., 2.0'),
+                                decoration: InputDecoration(
+                                  hintText: l10n?.add_plot_area_hint ?? 'e.g., 2.0',
+                                ),
                                 validator: (v) {
                                   final num = double.tryParse((v ?? '').trim());
                                   if (num == null || num <= 0) {
-                                    return 'Enter valid area';
+                                    return l10n?.add_plot_area_invalid ?? 'Enter valid area';
                                   }
                                   return null;
                                 },
@@ -193,12 +208,18 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Area Unit *', style: textTheme.bodySmall),
+                              Text(l10n?.add_plot_unit_label ?? 'Area Unit *', style: textTheme.bodySmall),
                               const SizedBox(height: 6),
                               DropdownButtonFormField<String>(
                                 initialValue: _areaUnit,
+                                isExpanded: true,
                                 items: _units
-                                    .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                                    .map(
+                                      (u) => DropdownMenuItem(
+                                        value: u,
+                                        child: Text(BackendL10n.areaUnit(context, u, 2)),
+                                      ),
+                                    )
                                     .toList(),
                                 onChanged: (v) {
                                   if (v != null) setState(() => _areaUnit = v);
@@ -217,7 +238,10 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('What are you growing?', style: textTheme.titleMedium),
+                    Text(
+                      l10n?.add_plot_growing_label ?? 'What are you growing?',
+                      style: textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       'Choose the primary crop cultivated in this plot.',
@@ -239,32 +263,46 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Crop Details', style: textTheme.titleMedium),
-                        StatusPill(label: _selectedCrop),
+                        Expanded(
+                          child: Text(
+                            l10n?.add_plot_crop_details ?? 'Crop Details',
+                            style: textTheme.titleMedium,
+                          ),
+                        ),
+                        StatusPill(label: BackendL10n.cropName(context, _selectedCrop)),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text('Growth Stage *', style: textTheme.bodySmall),
+                    Text(l10n?.add_plot_stage_label ?? 'Growth Stage *', style: textTheme.bodySmall),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       initialValue: _growthStage,
+                      isExpanded: true,
                       items: _stages
-                          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text(BackendL10n.growthStage(context, s)),
+                            ),
+                          )
                           .toList(),
                       onChanged: (v) {
                         if (v != null) setState(() => _growthStage = v);
                       },
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text('Sowing Date (YYYY-MM-DD)', style: textTheme.bodySmall),
+                    Text(
+                      l10n?.add_plot_sowing_label ?? 'Sowing Date (YYYY-MM-DD)',
+                      style: textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _sowingDateController,
                       readOnly: true,
                       onTap: _pickDate,
-                      decoration: const InputDecoration(
-                        hintText: 'Select sowing date',
-                        suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                      decoration: InputDecoration(
+                        hintText: l10n?.add_plot_sowing_hint ?? 'Select sowing date',
+                        suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
                       ),
                     ),
                   ],
@@ -279,7 +317,11 @@ class _AddPlotScreenState extends ConsumerState<AddPlotScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
                       )
-                    : Text(isEdit ? 'Save Plot Changes' : 'Save & Create Plot'),
+                    : Text(
+                        isEdit
+                            ? (l10n?.add_plot_save_btn ?? 'Save Plot Changes')
+                            : (l10n?.add_plot_create_btn ?? 'Save & Create Plot'),
+                      ),
               ),
             ],
           ),

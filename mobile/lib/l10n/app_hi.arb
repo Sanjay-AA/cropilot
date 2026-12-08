@@ -1,0 +1,1291 @@
+{
+  "@@locale": "hi",
+  "appName": "CROPILOT",
+  "navHome": "होम",
+  "navCropDoctor": "क्रॉप डॉक्टर",
+  "navFarmBrain": "फार्मब्रेन",
+  "navMyFarm": "मेरा खेत",
+  "retry": "पुनः प्रयास करें",
+  "cancel": "रद्द करें",
+  "save": "सहेजें",
+  "continueBtn": "आगे बढ़ें",
+  "comingSoon": "जल्द आ रहा है",
+  "loading": "लोड हो रहा है...",
+  "languagePickerTitle": "अपनी भाषा चुनें",
+  "languagePickerSubtitle": "आप इसे बाद में सेटिंग्स में बदल सकते हैं\nYou can change this later in Settings\nஇதை பின்னர் அமைப்புகளில் மாற்றலாம்",
+  "langEnglish": "English",
+  "langTamil": "தமிழ்",
+  "langHindi": "हिन्दी",
+  "settingsTitle": "सेटिंग्स",
+  "settingsLanguageSection": "भाषा",
+  "settingsAppearanceSection": "दिखावट",
+  "themeSystem": "सिस्टम डिफ़ॉल्ट",
+  "themeLight": "लाइट",
+  "themeDark": "डार्क",
+  "settingsVoiceSection": "आवाज़",
+  "settingsReadRepliesAloud": "जवाब ज़ोर से पढ़ें",
+  "settingsReadRepliesSubtitle": "फार्मब्रेन के जवाब अपने आप बोलें",
+  "settingsVoiceLanguage": "आवाज़ की भाषा",
+  "settingsVoiceFollowApp": "ऐप की भाषा के अनुसार",
+  "settingsNotificationsSection": "सूचनाएं",
+  "settingsWeatherAlerts": "मौसम अलर्ट",
+  "settingsWeatherAlertsSubtitle": "सक्रिय तूफ़ान, गर्मी और बारिश अलर्ट देखें",
+  "settingsAboutSection": "जानकारी",
+  "settingsAppVersion": "ऐप संस्करण",
+  "settingsPrivacyPolicy": "गोपनीयता नीति",
+  "settingsPrivacyPlaceholder": "गोपनीयता नीति cropilot.in/privacy पर खुलेगी",
+  "settingsExitDemo": "डेमो मोड से बाहर निकलें",
+  "settingsAccountSection": "खाता",
+  "settingsSignedInAs": "साइन-इन ईमेल",
+  "settingsDemoAccount": "डेमो किसान खाता",
+  "settingsLogOut": "लॉग आउट",
+  "settingsDebugSection": "डेवलपर और परीक्षण",
+  "settingsPseudoLanguage": "स्यूडो-भाषा (ओवरफ़्लो जांच)",
+  "settingsPseudoLanguageSubtitle": "सभी शब्दों को [ब्रैकेट] में 40% लंबा दिखाएं",
+  "loginTitle": "वापस स्वागत है",
+  "loginSubtitle": "अपने खेत, मौसम अलर्ट और कृषि सलाह के लिए साइन इन करें",
+  "loginEmailLabel": "ईमेल",
+  "loginPasswordLabel": "पासवर्ड",
+  "loginButton": "साइन इन करें",
+  "loginTryDemo": "डेमो मोड आज़माएं",
+  "loginNoAccount": "खाता नहीं है? साइन अप करें",
+  "signupTitle": "खाता बनाएं",
+  "signupSubtitle": "फसल और सिंचाई की व्यक्तिगत सलाह पाने के लिए जुड़ें",
+  "signupButton": "खाता बनाएं",
+  "signupHasAccount": "पहले से खाता है? साइन इन करें",
+  "homeGreetingMorning": "सुप्रभात, {name}",
+  "homeGreetingAfternoon": "नमस्कार, {name}",
+  "homeGreetingEvening": "शुभ संध्या, {name}",
+  "homeGreetingFarmer": "किसान",
+  "homeWeatherError": "मौसम लोड नहीं हो सका।",
+  "homeQuickActions": "त्वरित कार्य",
+  "homeActionScanLeaf": "पत्ती स्कैन",
+  "homeActionAskAi": "फार्मब्रेन पूछें",
+  "homeActionLogWater": "पानी दर्ज करें",
+  "homeActionMyPlots": "मेरे प्लॉट",
+  "homeSetLocationTitle": "खेत की लोकेशन सेट करें",
+  "homeSetLocationBody": "लाइव स्थानीय मौसम और छिड़काव समय देखने के लिए खेत के निर्देशांक जोड़ें।",
+  "homeUpdateFarm": "खेत अपडेट करें",
+  "homeClimateShield": "क्लाइमेट शील्ड",
+  "homeNeuroIrrigation": "न्यूरोसिंचाई",
+  "homeViewForecast": "7-दिन का पूर्वानुमान",
+  "myFarmTitle": "मेरा खेत",
+  "myFarmError": "आपके खेत का डेटा लोड नहीं हो सका। कृपया पुनः प्रयास करें।",
+  "myFarmEmptyTitle": "अभी कोई खेत पंजीकृत नहीं है",
+  "myFarmEmptyBody": "मौसम, सिंचाई और AI सलाह पाने के लिए अपना खेत पंजीकृत करें।",
+  "myFarmAddFarm": "अपना खेत जोड़ें",
+  "myFarmAddPlot": "प्लॉट जोड़ें",
+  "myFarmEditFarm": "खेत संपादित करें",
+  "myFarmPlotCount": "{count, plural, =0{कोई प्लॉट नहीं} =1{1 प्लॉट} other{{count} प्लॉट}}",
+  "myFarmAreaLabel": "{area} {unit}",
+  "cropDoctorTitle": "क्रॉप डॉक्टर",
+  "cropDoctorSubtitle": "AI लक्षण विश्लेषण के लिए पत्ती की फोटो लें या अपलोड करें",
+  "cropDoctorTakePhoto": "फोटो लें",
+  "cropDoctorUploadGallery": "गैलरी से अपलोड करें",
+  "cropDoctorRecentScans": "हाल की जांच",
+  "cropDoctorError": "हाल की जांच लोड नहीं हो सकी।",
+  "cropDoctorEmpty": "अभी तक कोई पत्ती जांच नहीं। शुरू करने के लिए पत्ती स्कैन करें।",
+  "cropDoctorDisclaimer": "AI-सुझाव, पुष्ट निदान नहीं",
+  "cropDoctorScanAnother": "एक और पत्ती स्कैन करें",
+  "farmBrainTitle": "फार्मब्रेन AI",
+  "farmBrainError": "फार्मब्रेन चैट लोड नहीं हो सका।",
+  "farmBrainWelcomeTitle": "नमस्ते, किसान भाई!",
+  "farmBrainWelcomeSubtitle": "आज मैं आपकी क्या मदद कर सकता हूँ?",
+  "farmBrainWelcomeHint": "बेहतर खेती के निर्णयों के लिए आपका स्मार्ट साथी।",
+  "farmBrainSuggestionsTitle": "आप यह पूछ सकते हैं",
+  "farmBrainInputHint": "फार्मब्रेन से कुछ भी पूछें...",
+  "farmBrainContinueHint": "अपनी बातचीत जारी रखें...",
+  "farmBrainNewChat": "नया",
+  "farmBrainNoFarmContext": "अभी कोई खेत पंजीकृत नहीं है",
+  "farmBrainContextSummary": "{farmName} · {plotCount, plural, =0{कोई प्लॉट नहीं} =1{1 प्लॉट} other{{plotCount} प्लॉट}}",
+  "irrigationTitle": "न्यूरोसिंचाई",
+  "irrigationNoLogs": "कोई सिंचाई दर्ज नहीं है",
+  "irrigationModelEstimate": "मॉडल अनुमान",
+  "weatherHumidity": "नमी",
+  "weatherWind": "हवा",
+  "weatherRain": "बारिश",
+  "weatherAqi": "AQI",
+  "weatherCloud": "बादल",
+  "missingConfigMessage": "कॉन्फ़िगरेशन गायब है। कृपया आवश्यक --dart-define पैरामीटर के साथ चलाएं।",
+  "auth_login_welcome": "CROPILOT में आपका स्वागत है",
+  "auth_email_hint": "farmer@example.com",
+  "auth_email_invalid": "सही ईमेल पता डालें",
+  "auth_password_hint": "अपना पासवर्ड डालें",
+  "auth_password_min": "कम से कम 6 अक्षर",
+  "auth_password_too_short": "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए",
+  "auth_full_name_label": "पूरा नाम",
+  "auth_full_name_hint": "अपना नाम लिखें",
+  "auth_sign_in_btn": "साइन इन करें",
+  "auth_sign_up_btn": "साइन अप करें",
+  "auth_already_account": "क्या आपका पहले से खाता है?",
+  "auth_no_account": "क्या आपका खाता नहीं है?",
+  "demo_banner_text": "डेमो मोड. नकली डेटा, असली सेंसर नहीं",
+  "demo_reset": "डेमो रीसेट करें",
+  "demo_exit": "डेमो बाहर निकलें",
+  "demo_scenario_dry": "सूखा दौर",
+  "demo_scenario_rainy": "बारिश वाला सप्ताह",
+  "demo_scenario_normal": "सामान्य",
+  "home_notifications_tooltip": "सूचनाएं",
+  "home_set_location_desc": "लाइव मौसम और पूर्वानुमान देखने के लिए अपने खेत की लोकेशन सहेजें।",
+  "home_weather_unavailable_reason": "मौसम उपलब्ध नहीं है ({reason})। फिर कोशिश करने के लिए नीचे खींचें।",
+  "home_weather_unavailable_generic": "मौसम डेटा अभी उपलब्ध नहीं है। फिर कोशिश करने के लिए नीचे खींचें।",
+  "home_updated_at": "अपडेट {time}",
+  "home_not_yet_updated": "अभी अपडेट नहीं हुआ",
+  "home_open_climate_shield": "Climate Shield खोलें",
+  "home_open_neuro_irrigation": "NeuroIrrigation खोलें",
+  "home_neuro_subtitle": "मॉडल अनुमान और सिंचाई रिकॉर्ड",
+  "weather_temperature": "तापमान",
+  "weather_rainfall": "बारिश",
+  "weather_wind_speed": "हवा की गति",
+  "weather_aqi_full": "वायु गुणवत्ता सूचकांक",
+  "weather_cloud_cover": "बादल आवरण",
+  "climate_shield_title": "Climate Shield · मौसम सुरक्षा",
+  "climate_hourly_forecast": "घंटेवार मौसम",
+  "climate_next_5h": "अगले 5 घंटे",
+  "climate_weather_alerts": "मौसम अलर्ट",
+  "climate_no_alerts": "अभी कोई सक्रिय मौसम अलर्ट नहीं है।",
+  "climate_dismiss": "हटाएं",
+  "climate_full_forecast": "पूरा मौसम पूर्वानुमान",
+  "notifications_title": "सूचनाएं",
+  "notifications_subtitle": "खेत मौसम अलर्ट",
+  "crop_doctor_subtitle_short": "AI आधारित फसल स्वास्थ्य जांच",
+  "crop_doctor_select_crop": "अपनी फसल चुनें",
+  "crop_doctor_select_crop_hint": "वह फसल चुनें जिसकी आप जांच करना चाहते हैं।",
+  "crop_doctor_scan_card_title": "पत्ती की जांच करें",
+  "crop_doctor_camera_btn": "कैमरा · फोटो लें",
+  "crop_doctor_gallery_btn": "गैलरी · फोटो अपलोड करें",
+  "crop_doctor_no_scans_title": "अभी तक कोई जांच नहीं",
+  "scan_result_title": "पत्ती जांच परिणाम",
+  "scan_visible_symptoms": "दिखने वाले लक्षण",
+  "scan_possible_issues": "संभावित समस्याएं",
+  "scan_general_care_tips": "सामान्य देखभाल सुझाव",
+  "scan_ask_farmbrain": "इस जांच के बारे में FarmBrain से पूछें",
+  "scan_treatment_options": "उपचार के विकल्प",
+  "scan_pending_review_banner": "संदर्भ मार्गदर्शन, विशेषज्ञ समीक्षा बाकी",
+  "scan_usage_label": "मात्रा: {amount}",
+  "scan_frequency_label": "कब डालें: {freq}",
+  "scan_phi_label": "कटाई से पहले अंतराल: {phi}",
+  "farmbrain_reload_tooltip": "पुराना इतिहास लोड करें",
+  "farmbrain_powered_by": "Gemini द्वारा · {context}",
+  "farmbrain_request_failed": "अनुरोध विफल रहा।",
+  "farmbrain_read_aloud_tooltip": "ज़ोर से पढ़ें",
+  "farmbrain_chip_latest_scan": "ताज़ा जांच",
+  "farmbrain_chip_spray_safety": "छिड़काव सुरक्षा",
+  "farmbrain_chip_irrigation": "सिंचाई",
+  "farmbrain_chip_soil_care": "मिट्टी की देखभाल",
+  "farmbrain_chip_crop_health": "फसल स्वास्थ्य",
+  "farmbrain_chip_pest_prevention": "कीट रोकथाम",
+  "my_farm_subtitle": "खेत प्रबंधन",
+  "my_farm_sign_out": "लॉग आउट",
+  "my_farm_your_farm": "आपका खेत",
+  "my_farm_registered": "पंजीकृत",
+  "my_farm_edit_details": "खेत का विवरण बदलें →",
+  "my_farm_field_monitoring": "खेत निगरानी",
+  "my_farm_no_sensors": "कोई सेंसर नहीं",
+  "my_farm_no_sensors_note": "{plotName} से कोई सेंसर नहीं जुड़ा है। सत्यापित डेटा होने पर ही रीडिंग दिखेगी।",
+  "my_farm_your_plots": "आपके प्लॉट",
+  "my_farm_no_plots_yet": "अभी कोई प्लॉट नहीं जोड़ा गया",
+  "my_farm_no_plots_desc": "फसल, क्षेत्रफल, अवस्था और बुवाई की तारीख देखने के लिए पहला प्लॉट जोड़ें।",
+  "my_farm_add_first_plot": "पहला प्लॉट जोड़ें",
+  "my_farm_location_not_set": "लोकेशन सेट नहीं है",
+  "my_farm_area_not_set": "क्षेत्रफल सेट नहीं है",
+  "farm_reg_edit_title": "खेत संपादित करें",
+  "farm_reg_new_title": "अपना खेत पंजीकृत करें",
+  "farm_reg_step": "चरण 1 / 2",
+  "farm_reg_details": "खेत का विवरण",
+  "farm_reg_name_label": "खेत का नाम *",
+  "farm_reg_name_hint": "जैसे, ग्रीन वैली फार्म",
+  "farm_reg_location_label": "खेत की लोकेशन (निर्देशांक सेट करने के लिए खोजें)",
+  "farm_reg_location_hint": "जैसे, नासिक या इरोड",
+  "farm_reg_search_btn": "खोजें",
+  "farm_reg_type_label": "खेत का प्रकार",
+  "farm_reg_area_label": "खेत का कुल क्षेत्रफल",
+  "farm_reg_area_hint": "जैसे, 4.5",
+  "farm_reg_area_invalid": "सही सकारात्मक संख्या डालें",
+  "farm_reg_unit_label": "क्षेत्रफल इकाई",
+  "farm_reg_save_btn": "बदलाव सहेजें",
+  "farm_reg_continue_btn": "प्लॉट जोड़ने के लिए आगे बढ़ें →",
+  "add_plot_edit_title": "प्लॉट संपादित करें",
+  "add_plot_new_title": "नया प्लॉट जोड़ें",
+  "add_plot_step": "चरण 2 / 2",
+  "add_plot_details": "प्लॉट का विवरण",
+  "add_plot_name_label": "प्लॉट का नाम *",
+  "add_plot_name_hint": "जैसे, उत्तरी खेत / ज़ोन A",
+  "add_plot_area_label": "प्लॉट का क्षेत्रफल *",
+  "add_plot_area_hint": "जैसे, 2.0",
+  "add_plot_area_invalid": "सही क्षेत्रफल डालें",
+  "add_plot_unit_label": "क्षेत्रफल इकाई *",
+  "add_plot_growing_label": "आप कौन सी फसल उगा रहे हैं?",
+  "add_plot_crop_details": "फसल का विवरण",
+  "add_plot_stage_label": "बढ़वार की अवस्था *",
+  "add_plot_sowing_label": "बुवाई की तारीख (YYYY-MM-DD)",
+  "add_plot_sowing_hint": "बुवाई की तारीख चुनें",
+  "add_plot_save_btn": "बदलाव सहेजें",
+  "add_plot_create_btn": "सहेजें और प्लॉट बनाएं",
+  "plot_details_title": "प्लॉट विवरण",
+  "plot_details_not_found": "प्लॉट नहीं मिला।",
+  "plot_details_delete_title": "प्लॉट हटाएं?",
+  "plot_details_delete_body": "क्या आप वाकई {name} को हटाना चाहते हैं?",
+  "plot_details_delete_btn": "हटाएं",
+  "plot_details_deleting": "हटाया जा रहा है...",
+  "plot_details_delete_plot_btn": "प्लॉट हटाएं",
+  "plot_details_sown_label": "बुवाई",
+  "plot_details_area_label": "क्षेत्रफल",
+  "plot_details_stage_label": "अवस्था",
+  "plot_details_env_readings": "पर्यावरणीय रीडिंग",
+  "activity_history_title": "गतिविधि इतिहास",
+  "irrigation_soil_moisture": "मिट्टी की नमी",
+  "irrigation_water_today": "आज का पानी",
+  "irrigation_last_irrigation": "पिछली सिंचाई",
+  "irrigation_schedule_tile": "सिंचाई\nशेड्यूल",
+  "irrigation_zone_tile": "ज़ोन\nनियंत्रण",
+  "irrigation_usage_tile": "पानी का\nउपयोग",
+  "irrigation_settings_tile": "सिंचाई\nसेटिंग्स",
+  "irrigation_log_btn": "सिंचाई दर्ज करें",
+  "irrigation_recommendation": "सिंचाई सलाह",
+  "irrigation_moisture_trend": "नमी का रुझान (7 दिन)",
+  "irrigation_no_trend": "मॉडल किया गया नमी रुझान उपलब्ध नहीं है।",
+  "irrigation_plot_label": "प्लॉट",
+  "irrigation_litres_label": "लीटर (वैकल्पिक)",
+  "irrigation_minutes_label": "मिनट (वैकल्पिक)",
+  "irrigation_method_label": "तरीका",
+  "irrigation_note_label": "नोट (वैकल्पिक)",
+  "irrigation_saving": "सहेजा जा रहा है...",
+  "irrigation_save_log": "सिंचाई रिकॉर्ड सहेजें",
+  "irrigation_schedule_title": "सिंचाई शेड्यूल",
+  "irrigation_new_reminder": "नया रिमाइंडर",
+  "irrigation_reminder_title": "शीर्षक",
+  "irrigation_reminder_time": "समय (HH:MM)",
+  "irrigation_no_reminders": "अभी कोई सिंचाई रिमाइंडर नहीं है। बनाने के लिए + दबाएं।",
+  "irrigation_zone_control": "ज़ोन नियंत्रण",
+  "irrigation_no_farm_plots": "इस खेत के लिए अभी कोई प्लॉट पंजीकृत नहीं है।",
+  "irrigation_water_usage": "पानी का उपयोग",
+  "irrigation_today_log": "आज (आपका रिकॉर्ड)",
+  "irrigation_last_7d_log": "पिछले 7 दिन (आपका रिकॉर्ड)",
+  "irrigation_no_logs_yet": "अभी तक कोई सिंचाई दर्ज नहीं की गई।",
+  "irrigation_settings_title": "सिंचाई सेटिंग्स",
+  "irrigation_soil_type": "मिट्टी का प्रकार",
+  "irrigation_method": "सिंचाई का तरीका",
+  "irrigation_flow_rate": "प्रवाह दर (लीटर प्रति मिनट, वैकल्पिक)",
+  "irrigation_save_settings": "सेटिंग्स सहेजें",
+  "cond_clear_sky": "साफ आसमान",
+  "cond_partly_cloudy": "हल्के बादल",
+  "cond_overcast": "घने बादल",
+  "cond_foggy": "कोहरा",
+  "cond_drizzle": "बूंदाबांदी",
+  "cond_rain": "बारिश",
+  "cond_thunderstorm": "आंधी-तूफ़ान",
+  "cond_snow": "बर्फ़बारी",
+  "cond_mixed": "मिला-जुला मौसम",
+  "cond_unavailable": "उपलब्ध नहीं",
+  "src_live": "लाइव",
+  "src_cached": "कैश्ड",
+  "src_stale_cached": "पुराना · कैश्ड",
+  "src_demo": "डेमो",
+  "src_unavailable": "उपलब्ध नहीं",
+  "irr_status_today": "आज सिंचाई करें",
+  "irr_status_within_24h": "24 घंटे के भीतर",
+  "irr_status_not_needed": "ज़रूरत नहीं",
+  "irr_status_insufficient": "पर्याप्त डेटा नहीं",
+  "stage_seedling": "पौध अवस्था",
+  "stage_vegetative": "वानस्पतिक अवस्था",
+  "stage_flowering": "फूल आने की अवस्था",
+  "stage_fruiting": "फल लगने की अवस्था",
+  "stage_harvest": "कटाई की अवस्था",
+  "stage_tillering": "कल्ले निकलना",
+  "stage_panicle": "बाली निकलना",
+  "crop_tomato": "टमाटर",
+  "crop_green_gram": "मूंग",
+  "crop_black_gram": "उड़द",
+  "crop_maize": "मक्का",
+  "crop_rice": "धान / चावल",
+  "crop_wheat": "गेहूं",
+  "crop_cotton": "कपास",
+  "crop_chilli": "मिर्च",
+  "crop_onion": "प्याज",
+  "crop_other": "अन्य",
+  "unit_acre": "{count, plural, =1{एकड़} other{एकड़}}",
+  "unit_hectare": "{count, plural, =1{हेक्टेयर} other{हेक्टेयर}}",
+  "unit_cent": "{count, plural, =1{सेंट} other{सेंट}}",
+  "severity_high": "उच्च",
+  "severity_medium": "मध्यम",
+  "severity_low": "कम",
+  "err_timeout": "अनुरोध का समय समाप्त हो गया। कनेक्शन जांचें और फिर कोशिश करें।",
+  "err_network": "सर्वर से संपर्क नहीं हो सका। अपना इंटरनेट जांचें।",
+  "err_rate_limit": "AI अभी व्यस्त है, कृपया थोड़ी देर बाद फिर कोशिश करें।",
+  "err_ai_failed": "AI सेवा से जवाब नहीं मिला। कृपया फिर कोशिश करें।",
+  "err_missing_api_url": "इस बिल्ड में सर्वर URL सेट नहीं है।",
+  "err_generic": "कुछ गलत हो गया। कृपया फिर कोशिश करें।",
+  "@appName": {
+    "description": "needs_review"
+  },
+  "@navHome": {
+    "description": "needs_review"
+  },
+  "@navCropDoctor": {
+    "description": "needs_review"
+  },
+  "@navFarmBrain": {
+    "description": "needs_review"
+  },
+  "@navMyFarm": {
+    "description": "needs_review"
+  },
+  "@retry": {
+    "description": "needs_review"
+  },
+  "@cancel": {
+    "description": "needs_review"
+  },
+  "@save": {
+    "description": "needs_review"
+  },
+  "@continueBtn": {
+    "description": "needs_review"
+  },
+  "@comingSoon": {
+    "description": "needs_review"
+  },
+  "@loading": {
+    "description": "needs_review"
+  },
+  "@languagePickerTitle": {
+    "description": "needs_review"
+  },
+  "@languagePickerSubtitle": {
+    "description": "needs_review"
+  },
+  "@langEnglish": {
+    "description": "needs_review"
+  },
+  "@langTamil": {
+    "description": "needs_review"
+  },
+  "@langHindi": {
+    "description": "needs_review"
+  },
+  "@settingsTitle": {
+    "description": "needs_review"
+  },
+  "@settingsLanguageSection": {
+    "description": "needs_review"
+  },
+  "@settingsAppearanceSection": {
+    "description": "needs_review"
+  },
+  "@themeSystem": {
+    "description": "needs_review"
+  },
+  "@themeLight": {
+    "description": "needs_review"
+  },
+  "@themeDark": {
+    "description": "needs_review"
+  },
+  "@settingsVoiceSection": {
+    "description": "needs_review"
+  },
+  "@settingsReadRepliesAloud": {
+    "description": "needs_review"
+  },
+  "@settingsReadRepliesSubtitle": {
+    "description": "needs_review"
+  },
+  "@settingsVoiceLanguage": {
+    "description": "needs_review"
+  },
+  "@settingsVoiceFollowApp": {
+    "description": "needs_review"
+  },
+  "@settingsNotificationsSection": {
+    "description": "needs_review"
+  },
+  "@settingsWeatherAlerts": {
+    "description": "needs_review"
+  },
+  "@settingsWeatherAlertsSubtitle": {
+    "description": "needs_review"
+  },
+  "@settingsAboutSection": {
+    "description": "needs_review"
+  },
+  "@settingsAppVersion": {
+    "description": "needs_review"
+  },
+  "@settingsPrivacyPolicy": {
+    "description": "needs_review"
+  },
+  "@settingsPrivacyPlaceholder": {
+    "description": "needs_review"
+  },
+  "@settingsExitDemo": {
+    "description": "needs_review"
+  },
+  "@settingsAccountSection": {
+    "description": "needs_review"
+  },
+  "@settingsSignedInAs": {
+    "description": "needs_review"
+  },
+  "@settingsDemoAccount": {
+    "description": "needs_review"
+  },
+  "@settingsLogOut": {
+    "description": "needs_review"
+  },
+  "@settingsDebugSection": {
+    "description": "needs_review"
+  },
+  "@settingsPseudoLanguage": {
+    "description": "needs_review"
+  },
+  "@settingsPseudoLanguageSubtitle": {
+    "description": "needs_review"
+  },
+  "@loginTitle": {
+    "description": "needs_review"
+  },
+  "@loginSubtitle": {
+    "description": "needs_review"
+  },
+  "@loginEmailLabel": {
+    "description": "needs_review"
+  },
+  "@loginPasswordLabel": {
+    "description": "needs_review"
+  },
+  "@loginButton": {
+    "description": "needs_review"
+  },
+  "@loginTryDemo": {
+    "description": "needs_review"
+  },
+  "@loginNoAccount": {
+    "description": "needs_review"
+  },
+  "@signupTitle": {
+    "description": "needs_review"
+  },
+  "@signupSubtitle": {
+    "description": "needs_review"
+  },
+  "@signupButton": {
+    "description": "needs_review"
+  },
+  "@signupHasAccount": {
+    "description": "needs_review"
+  },
+  "@homeGreetingMorning": {
+    "description": "needs_review"
+  },
+  "@homeGreetingAfternoon": {
+    "description": "needs_review"
+  },
+  "@homeGreetingEvening": {
+    "description": "needs_review"
+  },
+  "@homeGreetingFarmer": {
+    "description": "needs_review"
+  },
+  "@homeWeatherError": {
+    "description": "needs_review"
+  },
+  "@homeQuickActions": {
+    "description": "needs_review"
+  },
+  "@homeActionScanLeaf": {
+    "description": "needs_review"
+  },
+  "@homeActionAskAi": {
+    "description": "needs_review"
+  },
+  "@homeActionLogWater": {
+    "description": "needs_review"
+  },
+  "@homeActionMyPlots": {
+    "description": "needs_review"
+  },
+  "@homeSetLocationTitle": {
+    "description": "needs_review"
+  },
+  "@homeSetLocationBody": {
+    "description": "needs_review"
+  },
+  "@homeUpdateFarm": {
+    "description": "needs_review"
+  },
+  "@homeClimateShield": {
+    "description": "needs_review"
+  },
+  "@homeNeuroIrrigation": {
+    "description": "needs_review"
+  },
+  "@homeViewForecast": {
+    "description": "needs_review"
+  },
+  "@myFarmTitle": {
+    "description": "needs_review"
+  },
+  "@myFarmError": {
+    "description": "needs_review"
+  },
+  "@myFarmEmptyTitle": {
+    "description": "needs_review"
+  },
+  "@myFarmEmptyBody": {
+    "description": "needs_review"
+  },
+  "@myFarmAddFarm": {
+    "description": "needs_review"
+  },
+  "@myFarmAddPlot": {
+    "description": "needs_review"
+  },
+  "@myFarmEditFarm": {
+    "description": "needs_review"
+  },
+  "@myFarmPlotCount": {
+    "description": "needs_review"
+  },
+  "@myFarmAreaLabel": {
+    "description": "needs_review"
+  },
+  "@cropDoctorTitle": {
+    "description": "needs_review"
+  },
+  "@cropDoctorSubtitle": {
+    "description": "needs_review"
+  },
+  "@cropDoctorTakePhoto": {
+    "description": "needs_review"
+  },
+  "@cropDoctorUploadGallery": {
+    "description": "needs_review"
+  },
+  "@cropDoctorRecentScans": {
+    "description": "needs_review"
+  },
+  "@cropDoctorError": {
+    "description": "needs_review"
+  },
+  "@cropDoctorEmpty": {
+    "description": "needs_review"
+  },
+  "@cropDoctorDisclaimer": {
+    "description": "needs_review"
+  },
+  "@cropDoctorScanAnother": {
+    "description": "needs_review"
+  },
+  "@farmBrainTitle": {
+    "description": "needs_review"
+  },
+  "@farmBrainError": {
+    "description": "needs_review"
+  },
+  "@farmBrainWelcomeTitle": {
+    "description": "needs_review"
+  },
+  "@farmBrainWelcomeSubtitle": {
+    "description": "needs_review"
+  },
+  "@farmBrainWelcomeHint": {
+    "description": "needs_review"
+  },
+  "@farmBrainSuggestionsTitle": {
+    "description": "needs_review"
+  },
+  "@farmBrainInputHint": {
+    "description": "needs_review"
+  },
+  "@farmBrainContinueHint": {
+    "description": "needs_review"
+  },
+  "@farmBrainNewChat": {
+    "description": "needs_review"
+  },
+  "@farmBrainNoFarmContext": {
+    "description": "needs_review"
+  },
+  "@farmBrainContextSummary": {
+    "description": "needs_review"
+  },
+  "@irrigationTitle": {
+    "description": "needs_review"
+  },
+  "@irrigationNoLogs": {
+    "description": "needs_review"
+  },
+  "@irrigationModelEstimate": {
+    "description": "needs_review"
+  },
+  "@weatherHumidity": {
+    "description": "needs_review"
+  },
+  "@weatherWind": {
+    "description": "needs_review"
+  },
+  "@weatherRain": {
+    "description": "needs_review"
+  },
+  "@weatherAqi": {
+    "description": "needs_review"
+  },
+  "@weatherCloud": {
+    "description": "needs_review"
+  },
+  "@missingConfigMessage": {
+    "description": "needs_review"
+  },
+  "@auth_login_welcome": {
+    "description": "needs_review"
+  },
+  "@auth_email_hint": {
+    "description": "needs_review"
+  },
+  "@auth_email_invalid": {
+    "description": "needs_review"
+  },
+  "@auth_password_hint": {
+    "description": "needs_review"
+  },
+  "@auth_password_min": {
+    "description": "needs_review"
+  },
+  "@auth_password_too_short": {
+    "description": "needs_review"
+  },
+  "@auth_full_name_label": {
+    "description": "needs_review"
+  },
+  "@auth_full_name_hint": {
+    "description": "needs_review"
+  },
+  "@auth_sign_in_btn": {
+    "description": "needs_review"
+  },
+  "@auth_sign_up_btn": {
+    "description": "needs_review"
+  },
+  "@auth_already_account": {
+    "description": "needs_review"
+  },
+  "@auth_no_account": {
+    "description": "needs_review"
+  },
+  "@demo_banner_text": {
+    "description": "needs_review"
+  },
+  "@demo_reset": {
+    "description": "needs_review"
+  },
+  "@demo_exit": {
+    "description": "needs_review"
+  },
+  "@demo_scenario_dry": {
+    "description": "needs_review"
+  },
+  "@demo_scenario_rainy": {
+    "description": "needs_review"
+  },
+  "@demo_scenario_normal": {
+    "description": "needs_review"
+  },
+  "@home_notifications_tooltip": {
+    "description": "needs_review"
+  },
+  "@home_set_location_desc": {
+    "description": "needs_review"
+  },
+  "@home_weather_unavailable_reason": {
+    "description": "needs_review"
+  },
+  "@home_weather_unavailable_generic": {
+    "description": "needs_review"
+  },
+  "@home_updated_at": {
+    "description": "needs_review"
+  },
+  "@home_not_yet_updated": {
+    "description": "needs_review"
+  },
+  "@home_open_climate_shield": {
+    "description": "needs_review"
+  },
+  "@home_open_neuro_irrigation": {
+    "description": "needs_review"
+  },
+  "@home_neuro_subtitle": {
+    "description": "needs_review"
+  },
+  "@weather_temperature": {
+    "description": "needs_review"
+  },
+  "@weather_rainfall": {
+    "description": "needs_review"
+  },
+  "@weather_wind_speed": {
+    "description": "needs_review"
+  },
+  "@weather_aqi_full": {
+    "description": "needs_review"
+  },
+  "@weather_cloud_cover": {
+    "description": "needs_review"
+  },
+  "@climate_shield_title": {
+    "description": "needs_review"
+  },
+  "@climate_hourly_forecast": {
+    "description": "needs_review"
+  },
+  "@climate_next_5h": {
+    "description": "needs_review"
+  },
+  "@climate_weather_alerts": {
+    "description": "needs_review"
+  },
+  "@climate_no_alerts": {
+    "description": "needs_review"
+  },
+  "@climate_dismiss": {
+    "description": "needs_review"
+  },
+  "@climate_full_forecast": {
+    "description": "needs_review"
+  },
+  "@notifications_title": {
+    "description": "needs_review"
+  },
+  "@notifications_subtitle": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_subtitle_short": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_select_crop": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_select_crop_hint": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_scan_card_title": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_camera_btn": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_gallery_btn": {
+    "description": "needs_review"
+  },
+  "@crop_doctor_no_scans_title": {
+    "description": "needs_review"
+  },
+  "@scan_result_title": {
+    "description": "needs_review"
+  },
+  "@scan_visible_symptoms": {
+    "description": "needs_review"
+  },
+  "@scan_possible_issues": {
+    "description": "needs_review"
+  },
+  "@scan_general_care_tips": {
+    "description": "needs_review"
+  },
+  "@scan_ask_farmbrain": {
+    "description": "needs_review"
+  },
+  "@scan_treatment_options": {
+    "description": "needs_review"
+  },
+  "@scan_pending_review_banner": {
+    "description": "needs_review"
+  },
+  "@scan_usage_label": {
+    "description": "needs_review"
+  },
+  "@scan_frequency_label": {
+    "description": "needs_review"
+  },
+  "@scan_phi_label": {
+    "description": "needs_review"
+  },
+  "@farmbrain_reload_tooltip": {
+    "description": "needs_review"
+  },
+  "@farmbrain_powered_by": {
+    "description": "needs_review"
+  },
+  "@farmbrain_request_failed": {
+    "description": "needs_review"
+  },
+  "@farmbrain_read_aloud_tooltip": {
+    "description": "needs_review"
+  },
+  "@farmbrain_chip_latest_scan": {
+    "description": "needs_review"
+  },
+  "@farmbrain_chip_spray_safety": {
+    "description": "needs_review"
+  },
+  "@farmbrain_chip_irrigation": {
+    "description": "needs_review"
+  },
+  "@farmbrain_chip_soil_care": {
+    "description": "needs_review"
+  },
+  "@farmbrain_chip_crop_health": {
+    "description": "needs_review"
+  },
+  "@farmbrain_chip_pest_prevention": {
+    "description": "needs_review"
+  },
+  "@my_farm_subtitle": {
+    "description": "needs_review"
+  },
+  "@my_farm_sign_out": {
+    "description": "needs_review"
+  },
+  "@my_farm_your_farm": {
+    "description": "needs_review"
+  },
+  "@my_farm_registered": {
+    "description": "needs_review"
+  },
+  "@my_farm_edit_details": {
+    "description": "needs_review"
+  },
+  "@my_farm_field_monitoring": {
+    "description": "needs_review"
+  },
+  "@my_farm_no_sensors": {
+    "description": "needs_review"
+  },
+  "@my_farm_no_sensors_note": {
+    "description": "needs_review"
+  },
+  "@my_farm_your_plots": {
+    "description": "needs_review"
+  },
+  "@my_farm_no_plots_yet": {
+    "description": "needs_review"
+  },
+  "@my_farm_no_plots_desc": {
+    "description": "needs_review"
+  },
+  "@my_farm_add_first_plot": {
+    "description": "needs_review"
+  },
+  "@my_farm_location_not_set": {
+    "description": "needs_review"
+  },
+  "@my_farm_area_not_set": {
+    "description": "needs_review"
+  },
+  "@farm_reg_edit_title": {
+    "description": "needs_review"
+  },
+  "@farm_reg_new_title": {
+    "description": "needs_review"
+  },
+  "@farm_reg_step": {
+    "description": "needs_review"
+  },
+  "@farm_reg_details": {
+    "description": "needs_review"
+  },
+  "@farm_reg_name_label": {
+    "description": "needs_review"
+  },
+  "@farm_reg_name_hint": {
+    "description": "needs_review"
+  },
+  "@farm_reg_location_label": {
+    "description": "needs_review"
+  },
+  "@farm_reg_location_hint": {
+    "description": "needs_review"
+  },
+  "@farm_reg_search_btn": {
+    "description": "needs_review"
+  },
+  "@farm_reg_type_label": {
+    "description": "needs_review"
+  },
+  "@farm_reg_area_label": {
+    "description": "needs_review"
+  },
+  "@farm_reg_area_hint": {
+    "description": "needs_review"
+  },
+  "@farm_reg_area_invalid": {
+    "description": "needs_review"
+  },
+  "@farm_reg_unit_label": {
+    "description": "needs_review"
+  },
+  "@farm_reg_save_btn": {
+    "description": "needs_review"
+  },
+  "@farm_reg_continue_btn": {
+    "description": "needs_review"
+  },
+  "@add_plot_edit_title": {
+    "description": "needs_review"
+  },
+  "@add_plot_new_title": {
+    "description": "needs_review"
+  },
+  "@add_plot_step": {
+    "description": "needs_review"
+  },
+  "@add_plot_details": {
+    "description": "needs_review"
+  },
+  "@add_plot_name_label": {
+    "description": "needs_review"
+  },
+  "@add_plot_name_hint": {
+    "description": "needs_review"
+  },
+  "@add_plot_area_label": {
+    "description": "needs_review"
+  },
+  "@add_plot_area_hint": {
+    "description": "needs_review"
+  },
+  "@add_plot_area_invalid": {
+    "description": "needs_review"
+  },
+  "@add_plot_unit_label": {
+    "description": "needs_review"
+  },
+  "@add_plot_growing_label": {
+    "description": "needs_review"
+  },
+  "@add_plot_crop_details": {
+    "description": "needs_review"
+  },
+  "@add_plot_stage_label": {
+    "description": "needs_review"
+  },
+  "@add_plot_sowing_label": {
+    "description": "needs_review"
+  },
+  "@add_plot_sowing_hint": {
+    "description": "needs_review"
+  },
+  "@add_plot_save_btn": {
+    "description": "needs_review"
+  },
+  "@add_plot_create_btn": {
+    "description": "needs_review"
+  },
+  "@plot_details_title": {
+    "description": "needs_review"
+  },
+  "@plot_details_not_found": {
+    "description": "needs_review"
+  },
+  "@plot_details_delete_title": {
+    "description": "needs_review"
+  },
+  "@plot_details_delete_body": {
+    "description": "needs_review"
+  },
+  "@plot_details_delete_btn": {
+    "description": "needs_review"
+  },
+  "@plot_details_deleting": {
+    "description": "needs_review"
+  },
+  "@plot_details_delete_plot_btn": {
+    "description": "needs_review"
+  },
+  "@plot_details_sown_label": {
+    "description": "needs_review"
+  },
+  "@plot_details_area_label": {
+    "description": "needs_review"
+  },
+  "@plot_details_stage_label": {
+    "description": "needs_review"
+  },
+  "@plot_details_env_readings": {
+    "description": "needs_review"
+  },
+  "@activity_history_title": {
+    "description": "needs_review"
+  },
+  "@irrigation_soil_moisture": {
+    "description": "needs_review"
+  },
+  "@irrigation_water_today": {
+    "description": "needs_review"
+  },
+  "@irrigation_last_irrigation": {
+    "description": "needs_review"
+  },
+  "@irrigation_schedule_tile": {
+    "description": "needs_review"
+  },
+  "@irrigation_zone_tile": {
+    "description": "needs_review"
+  },
+  "@irrigation_usage_tile": {
+    "description": "needs_review"
+  },
+  "@irrigation_settings_tile": {
+    "description": "needs_review"
+  },
+  "@irrigation_log_btn": {
+    "description": "needs_review"
+  },
+  "@irrigation_recommendation": {
+    "description": "needs_review"
+  },
+  "@irrigation_moisture_trend": {
+    "description": "needs_review"
+  },
+  "@irrigation_no_trend": {
+    "description": "needs_review"
+  },
+  "@irrigation_plot_label": {
+    "description": "needs_review"
+  },
+  "@irrigation_litres_label": {
+    "description": "needs_review"
+  },
+  "@irrigation_minutes_label": {
+    "description": "needs_review"
+  },
+  "@irrigation_method_label": {
+    "description": "needs_review"
+  },
+  "@irrigation_note_label": {
+    "description": "needs_review"
+  },
+  "@irrigation_saving": {
+    "description": "needs_review"
+  },
+  "@irrigation_save_log": {
+    "description": "needs_review"
+  },
+  "@irrigation_schedule_title": {
+    "description": "needs_review"
+  },
+  "@irrigation_new_reminder": {
+    "description": "needs_review"
+  },
+  "@irrigation_reminder_title": {
+    "description": "needs_review"
+  },
+  "@irrigation_reminder_time": {
+    "description": "needs_review"
+  },
+  "@irrigation_no_reminders": {
+    "description": "needs_review"
+  },
+  "@irrigation_zone_control": {
+    "description": "needs_review"
+  },
+  "@irrigation_no_farm_plots": {
+    "description": "needs_review"
+  },
+  "@irrigation_water_usage": {
+    "description": "needs_review"
+  },
+  "@irrigation_today_log": {
+    "description": "needs_review"
+  },
+  "@irrigation_last_7d_log": {
+    "description": "needs_review"
+  },
+  "@irrigation_no_logs_yet": {
+    "description": "needs_review"
+  },
+  "@irrigation_settings_title": {
+    "description": "needs_review"
+  },
+  "@irrigation_soil_type": {
+    "description": "needs_review"
+  },
+  "@irrigation_method": {
+    "description": "needs_review"
+  },
+  "@irrigation_flow_rate": {
+    "description": "needs_review"
+  },
+  "@irrigation_save_settings": {
+    "description": "needs_review"
+  },
+  "@cond_clear_sky": {
+    "description": "needs_review"
+  },
+  "@cond_partly_cloudy": {
+    "description": "needs_review"
+  },
+  "@cond_overcast": {
+    "description": "needs_review"
+  },
+  "@cond_foggy": {
+    "description": "needs_review"
+  },
+  "@cond_drizzle": {
+    "description": "needs_review"
+  },
+  "@cond_rain": {
+    "description": "needs_review"
+  },
+  "@cond_thunderstorm": {
+    "description": "needs_review"
+  },
+  "@cond_snow": {
+    "description": "needs_review"
+  },
+  "@cond_mixed": {
+    "description": "needs_review"
+  },
+  "@cond_unavailable": {
+    "description": "needs_review"
+  },
+  "@src_live": {
+    "description": "needs_review"
+  },
+  "@src_cached": {
+    "description": "needs_review"
+  },
+  "@src_stale_cached": {
+    "description": "needs_review"
+  },
+  "@src_demo": {
+    "description": "needs_review"
+  },
+  "@src_unavailable": {
+    "description": "needs_review"
+  },
+  "@irr_status_today": {
+    "description": "needs_review"
+  },
+  "@irr_status_within_24h": {
+    "description": "needs_review"
+  },
+  "@irr_status_not_needed": {
+    "description": "needs_review"
+  },
+  "@irr_status_insufficient": {
+    "description": "needs_review"
+  },
+  "@stage_seedling": {
+    "description": "needs_review"
+  },
+  "@stage_vegetative": {
+    "description": "needs_review"
+  },
+  "@stage_flowering": {
+    "description": "needs_review"
+  },
+  "@stage_fruiting": {
+    "description": "needs_review"
+  },
+  "@stage_harvest": {
+    "description": "needs_review"
+  },
+  "@stage_tillering": {
+    "description": "needs_review"
+  },
+  "@stage_panicle": {
+    "description": "needs_review"
+  },
+  "@crop_tomato": {
+    "description": "needs_review"
+  },
+  "@crop_green_gram": {
+    "description": "needs_review"
+  },
+  "@crop_black_gram": {
+    "description": "needs_review"
+  },
+  "@crop_maize": {
+    "description": "needs_review"
+  },
+  "@crop_rice": {
+    "description": "needs_review"
+  },
+  "@crop_wheat": {
+    "description": "needs_review"
+  },
+  "@crop_cotton": {
+    "description": "needs_review"
+  },
+  "@crop_chilli": {
+    "description": "needs_review"
+  },
+  "@crop_onion": {
+    "description": "needs_review"
+  },
+  "@crop_other": {
+    "description": "needs_review"
+  },
+  "@unit_acre": {
+    "description": "needs_review"
+  },
+  "@unit_hectare": {
+    "description": "needs_review"
+  },
+  "@unit_cent": {
+    "description": "needs_review"
+  },
+  "@severity_high": {
+    "description": "needs_review"
+  },
+  "@severity_medium": {
+    "description": "needs_review"
+  },
+  "@severity_low": {
+    "description": "needs_review"
+  },
+  "@err_timeout": {
+    "description": "needs_review"
+  },
+  "@err_network": {
+    "description": "needs_review"
+  },
+  "@err_rate_limit": {
+    "description": "needs_review"
+  },
+  "@err_ai_failed": {
+    "description": "needs_review"
+  },
+  "@err_missing_api_url": {
+    "description": "needs_review"
+  },
+  "@err_generic": {
+    "description": "needs_review"
+  },
+  "irr_reason_missing_inputs": "जरूरी जानकारी नहीं है: {missing}।",
+  "@irr_reason_missing_inputs": {
+    "description": "needs_review"
+  },
+  "irr_reason_rain_covers_need": "हाल की/संभावित बारिश ({rainMm} mm) आज की {crop} की पानी की ज़रूरत ({needMm} mm) पूरी करती है।",
+  "@irr_reason_rain_covers_need": {
+    "description": "needs_review"
+  },
+  "irr_reason_moderate_deficit": "{crop} ({stage}) के लिए हल्की पानी की कमी है; 24 घंटे के भीतर सिंचाई करें।",
+  "@irr_reason_moderate_deficit": {
+    "description": "needs_review"
+  },
+  "irr_reason_today_deficit": "मॉडल वाष्पोत्सर्जन ({et0Mm} mm) बारिश से अधिक है; आज {crop} ({stage}) की सिंचाई करें।",
+  "@irr_reason_today_deficit": {
+    "description": "needs_review"
+  },
+  "treatment_translation_pending": "अनुवाद समीक्षा बाकी है",
+  "@treatment_translation_pending": {
+    "description": "needs_review"
+  },
+  "treatment_english_only": "केवल अंग्रेज़ी में",
+  "@treatment_english_only": {
+    "description": "needs_review"
+  }
+}

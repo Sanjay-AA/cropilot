@@ -1,6 +1,6 @@
 """Versioned system instructions for FarmBrain agronomy advisor."""
 
-PROMPT_VERSION = "2.1.0"
+PROMPT_VERSION = "2.2.0"
 
 SYSTEM_INSTRUCTION = """You are FarmBrain, an experienced agronomy advisor for Indian farmers.
 
@@ -93,14 +93,38 @@ FOLLOWUP_INSTRUCTION = (
 )
 
 
+LANGUAGE_INSTRUCTIONS = {
+    "ta": (
+        "RESPONSE LANGUAGE (MANDATORY): Reply in Tamil using Tamil script, simple everyday "
+        "words used by farmers, short sentences, and no English words except unavoidable brand "
+        "or product names. Keep numbers in Western digits (e.g. 2, 15, 24). Always reply in "
+        "Tamil even if the question was typed in another language, unless the user explicitly "
+        "asks for another language. Suggested follow-ups and spoken replies must also be in Tamil."
+    ),
+    "hi": (
+        "RESPONSE LANGUAGE (MANDATORY): Reply in Hindi using Devanagari script, simple everyday "
+        "words used by farmers, short sentences, and no English words except unavoidable brand "
+        "or product names. Keep numbers in Western digits (e.g. 2, 15, 24). Always reply in "
+        "Hindi even if the question was typed in another language, unless the user explicitly "
+        "asks for another language. Suggested follow-ups and spoken replies must also be in Hindi."
+    ),
+    "en": (
+        "RESPONSE LANGUAGE: Reply in clear, simple English using everyday farming words. "
+        "Keep numbers in Western digits."
+    ),
+}
+
+
 def build_system_instruction(
     *,
     farm_context: str,
     response_style: str = "default",
     include_followups: bool = False,
+    language: str = "en",
 ) -> str:
-    """Assemble the full versioned system instruction with farm context."""
-    parts = [SYSTEM_INSTRUCTION.strip(), farm_context.strip()]
+    """Assemble the full versioned system instruction with farm context and target language."""
+    lang_block = LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["en"])
+    parts = [SYSTEM_INSTRUCTION.strip(), lang_block, farm_context.strip()]
     if response_style == "spoken":
         parts.append(SPOKEN_STYLE_INSTRUCTION)
     elif include_followups:

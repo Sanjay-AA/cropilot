@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../farmbrain/providers/farmbrain_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/scan_models.dart';
@@ -30,13 +31,15 @@ class ScanResultScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final c = context.appColors;
     final textTheme = Theme.of(context).textTheme;
     final notLeafOrPoor = scan.isPlantLeaf == false || scan.imageQuality == 'poor';
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Leaf Inspection Result', style: textTheme.titleLarge),
-        backgroundColor: AppColors.bgApp,
+        title: Text(l10n?.scan_result_title ?? 'Leaf Inspection Result', style: textTheme.titleLarge),
+        backgroundColor: c.bgApp,
         elevation: 0,
       ),
       body: ListView(
@@ -47,7 +50,7 @@ class ScanResultScreen extends ConsumerWidget {
             borderRadius: BorderRadius.circular(AppRadii.card),
             child: Container(
               height: 210,
-              color: AppColors.bgSoft,
+              color: c.surfaceSoft,
               child: _buildPhoto(),
             ),
           ),
@@ -55,8 +58,8 @@ class ScanResultScreen extends ConsumerWidget {
 
           // Disclaimer & Source Header
           SectionCard(
-            backgroundColor: AppColors.primaryTint,
-            borderColor: AppColors.primaryBorder,
+            backgroundColor: c.primaryTint,
+            borderColor: c.primaryBorder,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
@@ -108,7 +111,7 @@ class ScanResultScreen extends ConsumerWidget {
 
           if (scan.visibleSymptoms.isNotEmpty) ...[
             _BulletSectionCard(
-              title: 'Visible Symptoms',
+              title: l10n?.scan_visible_symptoms ?? 'Visible Symptoms',
               items: scan.visibleSymptoms,
               icon: Icons.visibility_outlined,
             ),
@@ -117,7 +120,7 @@ class ScanResultScreen extends ConsumerWidget {
 
           if (scan.possibleIssues.isNotEmpty) ...[
             _BulletSectionCard(
-              title: 'Possible Issues',
+              title: l10n?.scan_possible_issues ?? 'Possible Issues',
               items: scan.possibleIssues,
               icon: Icons.help_outline_rounded,
             ),
@@ -126,7 +129,7 @@ class ScanResultScreen extends ConsumerWidget {
 
           if (scan.generalCareTips.isNotEmpty) ...[
             _BulletSectionCard(
-              title: 'General Care Tips',
+              title: l10n?.scan_general_care_tips ?? 'General Care Tips',
               items: scan.generalCareTips,
               icon: Icons.eco_outlined,
             ),
@@ -190,13 +193,13 @@ class ScanResultScreen extends ConsumerWidget {
               context.go('/home');
             },
             icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-            label: const Text('Ask FarmBrain about this scan'),
+            label: Text(l10n?.scan_ask_farmbrain ?? 'Ask FarmBrain about this scan'),
           ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             onPressed: () => context.pop(),
             icon: const Icon(Icons.document_scanner_outlined, size: 18),
-            label: const Text('Scan another leaf'),
+            label: Text(l10n?.cropDoctorScanAnother ?? 'Scan another leaf'),
           ),
         ],
       ),
@@ -242,9 +245,9 @@ class _BulletSectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.primary),
+              Icon(icon, size: 18, color: context.appColors.primary),
               const SizedBox(width: 8),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
             ],
           ),
           const SizedBox(height: 10),
@@ -313,9 +316,16 @@ class _TreatmentOptionsSectionState extends State<_TreatmentOptionsSection> {
         children: [
           Row(
             children: [
-              const Icon(Icons.medical_services_outlined, size: 18, color: AppColors.primary),
+              Icon(Icons.medical_services_outlined, size: 18, color: context.appColors.primary),
               const SizedBox(width: 8),
-              Text('Treatment Options', style: Theme.of(context).textTheme.titleMedium),
+              Expanded(
+                child: Text(
+                  Localizations.of<AppLocalizations>(context, AppLocalizations)
+                          ?.scan_treatment_options ??
+                      'Treatment Options',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -325,16 +335,24 @@ class _TreatmentOptionsSectionState extends State<_TreatmentOptionsSection> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
+                color: context.appColors.isDark
+                    ? const Color(0xFF33270B)
+                    : const Color(0xFFFFFBEB),
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                border: Border.all(
+                  color: context.appColors.isDark
+                      ? const Color(0xFFB45309)
+                      : const Color(0xFFFDE68A),
+                ),
               ),
-              child: const Text(
-                'Reference guidance, review status: pending expert review',
+              child: Text(
+                Localizations.of<AppLocalizations>(context, AppLocalizations)
+                        ?.scan_pending_review_banner ??
+                    'Reference guidance, review status: pending expert review',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.amber,
+                  color: context.appColors.amber,
                 ),
               ),
             ),
@@ -447,50 +465,83 @@ class _TreatmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final c = context.appColors;
     final phiText = item.preHarvestIntervalDays != null
         ? '${item.preHarvestIntervalDays} days'
         : 'See product label';
     final sourceText = item.sourceYear != null
         ? '${item.sourceName} (${item.sourceYear})'
         : item.sourceName;
+    final translationBadge = switch (item.translationStatus) {
+      'pending_review' => l10n?.treatment_translation_pending ?? 'Translation pending review',
+      'english_only' => l10n?.treatment_english_only ?? 'English only',
+      _ => null,
+    };
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.bgSoft,
+        color: c.surfaceSoft,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            item.productOrMethod,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                item.productOrMethod,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
+              ),
+              if (translationBadge != null)
+                StatusPill(
+                  label: translationBadge,
+                  backgroundColor: c.isDark
+                      ? const Color(0xFF33270B)
+                      : const Color(0xFFFFFBEB),
+                  textColor: c.amber,
+                ),
+            ],
           ),
           if (item.activeIngredient != null && item.activeIngredient!.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
               'Active: ${item.activeIngredient}',
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11, color: c.textMuted),
             ),
           ],
           const SizedBox(height: 6),
-          Text('Usage: ${item.usageAmountText}', style: const TextStyle(fontSize: 12)),
+          Text(
+            l10n?.scan_usage_label(item.usageAmountText) ?? 'Usage: ${item.usageAmountText}',
+            style: TextStyle(fontSize: 12, color: c.textPrimary),
+          ),
           const SizedBox(height: 3),
-          Text('Frequency: ${item.applicationFrequency}', style: const TextStyle(fontSize: 12)),
+          Text(
+            l10n?.scan_frequency_label(item.applicationFrequency) ??
+                'Frequency: ${item.applicationFrequency}',
+            style: TextStyle(fontSize: 12, color: c.textPrimary),
+          ),
           const SizedBox(height: 3),
-          Text('Pre-harvest interval: $phiText', style: const TextStyle(fontSize: 12)),
+          Text(
+            l10n?.scan_phi_label(phiText) ?? 'Pre-harvest interval: $phiText',
+            style: TextStyle(fontSize: 12, color: c.textPrimary),
+          ),
           const SizedBox(height: 3),
           Text(
             'Safety: ${item.safetyNotes}',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11.5, color: c.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(

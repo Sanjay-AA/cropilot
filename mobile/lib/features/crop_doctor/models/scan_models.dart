@@ -30,6 +30,7 @@ class TreatmentGuideline {
     required this.sourceUrl,
     this.sourceYear,
     this.reviewStatus = 'pending_expert_review',
+    this.translationStatus = 'english',
   });
 
   final String id;
@@ -48,6 +49,7 @@ class TreatmentGuideline {
   final String sourceUrl;
   final int? sourceYear;
   final String reviewStatus;
+  final String translationStatus;
 
   factory TreatmentGuideline.fromJson(Map<String, dynamic> json) {
     final maxApps = json['max_applications'];
@@ -70,6 +72,7 @@ class TreatmentGuideline {
       sourceUrl: asNullableString(json['source_url']) ?? '',
       sourceYear: year is num ? year.toInt() : null,
       reviewStatus: asNullableString(json['review_status']) ?? 'pending_expert_review',
+      translationStatus: asNullableString(json['translation_status']) ?? 'english',
     );
   }
 }

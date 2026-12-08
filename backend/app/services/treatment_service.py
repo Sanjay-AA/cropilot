@@ -41,6 +41,7 @@ def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
         "source_url": str(row.get("source_url") or ""),
         "source_year": row.get("source_year"),
         "review_status": str(row.get("review_status") or "pending_expert_review"),
+        "translation_status": "english",
     }
 
 
@@ -50,8 +51,9 @@ async def fetch_matching_guidelines(
     crop: str,
     issue_keys: list[str],
     access_token: str,
+    lang: str = "en",
 ) -> list[dict[str, Any]]:
-    """Fetch curated treatment_guidelines rows matching crop and non-unknown issue_keys."""
+    """Fetch curated treatment_guidelines rows and optional translations for lang."""
     clean_keys = [k.strip() for k in issue_keys if k and k.strip() and k.strip() != "unknown"]
     if not clean_keys:
         return []
@@ -80,6 +82,48 @@ async def fetch_matching_guidelines(
         r_key = str(row.get("issue_key") or "").strip()
         if r_key in clean_keys and (not crop_lower or r_crop == crop_lower):
             matched.append(_normalize_row(row))
+
+    if matched and lang in ("ta", "hi"):
+        g_ids = [m["id"] for m in matched if m.get("id")]
+        trans_by_id: dict[str, dict[str, Any]] = {}
+        if g_ids:
+            try:
+                t_rows = await db.request(
+                    "GET",
+                    "treatment_guideline_translations",
+                    access_token=access_token,
+                    params={
+                        "select": "*",
+                        "lang": f"eq.{lang}",
+                        "guideline_id": f"in.({','.join(g_ids)})",
+                    },
+                )
+                for tr in t_rows:
+                    if isinstance(tr, dict) and tr.get("guideline_id"):
+                        trans_by_id[str(tr["guideline_id"])] = tr
+            except Exception:
+                trans_by_id = {}
+
+        for item in matched:
+            tr = trans_by_id.get(item["id"])
+            if tr is None:
+                item["translation_status"] = "english_only"
+            else:
+                for field in (
+                    "product_or_method",
+                    "usage_amount_text",
+                    "application_frequency",
+                    "safety_notes",
+                ):
+                    val = str(tr.get(field) or "").strip()
+                    if val:
+                        item[field] = val
+                item["translation_status"] = (
+                    "reviewed"
+                    if str(tr.get("review_status") or "") == "reviewed"
+                    else "pending_review"
+                )
+
     return matched
 
 
@@ -89,6 +133,7 @@ async def match_treatments_for_scan(
     crop: str,
     issue_keys: list[str],
     access_token: str,
+    lang: str = "en",
 ) -> dict[str, Any]:
     """Group matching treatment guidelines by category and attach safety/fallback metadata."""
     rows = await fetch_matching_guidelines(
@@ -96,6 +141,7 @@ async def match_treatments_for_scan(
         crop=crop,
         issue_keys=issue_keys,
         access_token=access_token,
+        lang=lang,
     )
 
     grouped: dict[str, list[dict[str, Any]]] = {

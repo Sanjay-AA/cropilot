@@ -1,0 +1,1108 @@
+{
+  "@@locale": "en",
+  "appName": "CROPILOT",
+  "navHome": "Home",
+  "navCropDoctor": "Crop Doctor",
+  "navFarmBrain": "FarmBrain",
+  "navMyFarm": "My Farm",
+  "retry": "Retry",
+  "cancel": "Cancel",
+  "save": "Save",
+  "continueBtn": "Continue",
+  "comingSoon": "Coming soon",
+  "loading": "Loading...",
+  "languagePickerTitle": "Choose your language",
+  "languagePickerSubtitle": "You can change this later in Settings\nஇதை பின்னர் அமைப்புகளில் மாற்றலாம்\nआप इसे बाद में सेटिंग्स में बदल सकते हैं",
+  "langEnglish": "English",
+  "langTamil": "தமிழ்",
+  "langHindi": "हिन्दी",
+  "settingsTitle": "Settings",
+  "settingsLanguageSection": "Language",
+  "settingsAppearanceSection": "Appearance",
+  "themeSystem": "System default",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "settingsVoiceSection": "Voice",
+  "settingsReadRepliesAloud": "Read replies aloud",
+  "settingsReadRepliesSubtitle": "Automatically speak FarmBrain responses",
+  "settingsVoiceLanguage": "Voice language",
+  "settingsVoiceFollowApp": "Follows app language",
+  "settingsNotificationsSection": "Notifications",
+  "settingsWeatherAlerts": "Weather Alerts",
+  "settingsWeatherAlertsSubtitle": "View active storm, heat, and rain alerts",
+  "settingsAboutSection": "About",
+  "settingsAppVersion": "App version",
+  "settingsPrivacyPolicy": "Privacy policy",
+  "settingsPrivacyPlaceholder": "Privacy policy will open at cropilot.in/privacy",
+  "settingsExitDemo": "Exit Demo Mode",
+  "settingsAccountSection": "Account",
+  "settingsSignedInAs": "Signed in as",
+  "settingsDemoAccount": "Demo Farmer Account",
+  "settingsLogOut": "Log out",
+  "settingsDebugSection": "Developer & Testing",
+  "settingsPseudoLanguage": "Pseudo-language (overflow test)",
+  "settingsPseudoLanguageSubtitle": "Wrap strings in [brackets] and lengthen by 40%",
+  "loginTitle": "Welcome back",
+  "loginSubtitle": "Sign in to manage your farm, weather alerts, and AI agronomy",
+  "loginEmailLabel": "Email",
+  "loginPasswordLabel": "Password",
+  "loginButton": "Sign in",
+  "loginTryDemo": "Try Demo Mode",
+  "loginNoAccount": "Don't have an account? Sign up",
+  "signupTitle": "Create account",
+  "signupSubtitle": "Join CROPILOT to get personalized crop and irrigation insights",
+  "signupButton": "Create account",
+  "signupHasAccount": "Already have an account? Sign in",
+  "homeGreetingMorning": "Good morning, {name}",
+  "@homeGreetingMorning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingAfternoon": "Good afternoon, {name}",
+  "@homeGreetingAfternoon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingEvening": "Good evening, {name}",
+  "@homeGreetingEvening": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingFarmer": "Farmer",
+  "homeWeatherError": "Unable to load weather.",
+  "homeQuickActions": "Quick Actions",
+  "homeActionScanLeaf": "Scan Leaf",
+  "homeActionAskAi": "Ask FarmBrain",
+  "homeActionLogWater": "Log Water",
+  "homeActionMyPlots": "My Plots",
+  "homeSetLocationTitle": "Set farm location",
+  "homeSetLocationBody": "Add coordinates on your farm profile to unlock live local weather and spray windows.",
+  "homeUpdateFarm": "Update Farm",
+  "homeClimateShield": "Climate Shield",
+  "homeNeuroIrrigation": "NeuroIrrigation",
+  "homeViewForecast": "7-Day Forecast",
+  "myFarmTitle": "My Farm",
+  "myFarmError": "Could not load your farm data. Please retry.",
+  "myFarmEmptyTitle": "No farm registered yet",
+  "myFarmEmptyBody": "Register your farm location and area to unlock weather, irrigation, and AI insights.",
+  "myFarmAddFarm": "Add your farm",
+  "myFarmAddPlot": "Add Plot",
+  "myFarmEditFarm": "Edit Farm",
+  "myFarmPlotCount": "{count, plural, =0{No plots} =1{1 plot} other{{count} plots}}",
+  "@myFarmPlotCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "myFarmAreaLabel": "{area} {unit}",
+  "@myFarmAreaLabel": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "cropDoctorTitle": "Crop Doctor",
+  "cropDoctorSubtitle": "Snap or upload a leaf photo for AI-suggested symptom analysis",
+  "cropDoctorTakePhoto": "Take Photo",
+  "cropDoctorUploadGallery": "Upload from Gallery",
+  "cropDoctorRecentScans": "Recent Inspections",
+  "cropDoctorError": "Could not load recent scans.",
+  "cropDoctorEmpty": "No leaf inspections yet. Scan a leaf to get started.",
+  "cropDoctorDisclaimer": "AI-suggested, not a confirmed diagnosis",
+  "cropDoctorScanAnother": "Scan another leaf",
+  "farmBrainTitle": "FarmBrain AI",
+  "farmBrainError": "Could not load FarmBrain chat.",
+  "farmBrainWelcomeTitle": "Hello, Farmer!",
+  "farmBrainWelcomeSubtitle": "How can I help you today?",
+  "farmBrainWelcomeHint": "Your intelligent companion for smarter farming decisions.",
+  "farmBrainSuggestionsTitle": "Things you can ask",
+  "farmBrainInputHint": "Ask FarmBrain anything...",
+  "farmBrainContinueHint": "Continue your conversation...",
+  "farmBrainNewChat": "New",
+  "farmBrainNoFarmContext": "No farm registered yet",
+  "farmBrainContextSummary": "{farmName} · {plotCount, plural, =0{No plots} =1{1 plot} other{{plotCount} plots}}",
+  "@farmBrainContextSummary": {
+    "placeholders": {
+      "farmName": {
+        "type": "String"
+      },
+      "plotCount": {
+        "type": "int"
+      }
+    }
+  },
+  "irrigationTitle": "NeuroIrrigation",
+  "irrigationNoLogs": "No irrigation logged",
+  "irrigationModelEstimate": "Model estimate",
+  "weatherHumidity": "Humidity",
+  "weatherWind": "Wind",
+  "weatherRain": "Rain",
+  "weatherAqi": "AQI",
+  "weatherCloud": "Cloud",
+  "missingConfigMessage": "Missing configuration. Run Flutter with:\n--dart-define=SUPABASE_URL=...\n--dart-define=SUPABASE_ANON_KEY=...\n--dart-define=API_BASE_URL=...",
+  "auth_login_welcome": "Welcome to CROPILOT",
+  "@auth_login_welcome": {
+    "description": "Login screen header"
+  },
+  "auth_email_hint": "farmer@example.com",
+  "@auth_email_hint": {
+    "description": "Email field placeholder"
+  },
+  "auth_email_invalid": "Enter a valid email address",
+  "@auth_email_invalid": {
+    "description": "Email validation error"
+  },
+  "auth_password_hint": "Enter your password",
+  "@auth_password_hint": {
+    "description": "Password hint"
+  },
+  "auth_password_min": "Minimum 6 characters",
+  "@auth_password_min": {
+    "description": "Signup password hint"
+  },
+  "auth_password_too_short": "Password must be at least 6 characters",
+  "@auth_password_too_short": {
+    "description": "Password validation error"
+  },
+  "auth_full_name_label": "Full Name",
+  "@auth_full_name_label": {
+    "description": "Signup name field"
+  },
+  "auth_full_name_hint": "Enter your name",
+  "@auth_full_name_hint": {
+    "description": "Signup name hint"
+  },
+  "auth_sign_in_btn": "Sign In",
+  "@auth_sign_in_btn": {
+    "description": "Login button"
+  },
+  "auth_sign_up_btn": "Sign Up",
+  "@auth_sign_up_btn": {
+    "description": "Signup button"
+  },
+  "auth_already_account": "Already have an account?",
+  "@auth_already_account": {
+    "description": "Signup link"
+  },
+  "auth_no_account": "Don't have an account?",
+  "@auth_no_account": {
+    "description": "Login link"
+  },
+  "demo_banner_text": "DEMO MODE. Simulated data, not real sensors",
+  "@demo_banner_text": {
+    "description": "Demo mode banner"
+  },
+  "demo_reset": "Reset demo",
+  "@demo_reset": {
+    "description": "Demo banner button"
+  },
+  "demo_exit": "Exit demo",
+  "@demo_exit": {
+    "description": "Demo banner exit"
+  },
+  "demo_scenario_dry": "Dry spell",
+  "@demo_scenario_dry": {
+    "description": "Demo scenario chip"
+  },
+  "demo_scenario_rainy": "Rainy week",
+  "@demo_scenario_rainy": {
+    "description": "Demo scenario chip"
+  },
+  "demo_scenario_normal": "Normal",
+  "@demo_scenario_normal": {
+    "description": "Demo scenario chip"
+  },
+  "home_notifications_tooltip": "Notifications",
+  "@home_notifications_tooltip": {
+    "description": "Bell icon tooltip"
+  },
+  "home_set_location_desc": "Search and save your farm location to see live weather and forecasts.",
+  "@home_set_location_desc": {
+    "description": "Home missing coords card"
+  },
+  "home_weather_unavailable_reason": "Weather unavailable ({reason}). Pull down to retry.",
+  "@home_weather_unavailable_reason": {
+    "description": "Weather unavailable with reason",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "home_weather_unavailable_generic": "Weather data is currently unavailable. Pull down to retry.",
+  "@home_weather_unavailable_generic": {
+    "description": "Weather unavailable generic"
+  },
+  "home_updated_at": "Updated {time}",
+  "@home_updated_at": {
+    "description": "Weather updated timestamp",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "home_not_yet_updated": "Not yet updated",
+  "@home_not_yet_updated": {
+    "description": "Weather never updated"
+  },
+  "home_open_climate_shield": "Open Climate Shield",
+  "@home_open_climate_shield": {
+    "description": "Home CTA button"
+  },
+  "home_open_neuro_irrigation": "Open NeuroIrrigation",
+  "@home_open_neuro_irrigation": {
+    "description": "Home CTA button"
+  },
+  "home_neuro_subtitle": "Model estimate & irrigation logs",
+  "@home_neuro_subtitle": {
+    "description": "Home NeuroIrrigation card subtitle"
+  },
+  "weather_temperature": "Temperature",
+  "@weather_temperature": {
+    "description": "Weather metric label"
+  },
+  "weather_rainfall": "Rainfall",
+  "@weather_rainfall": {
+    "description": "Weather metric label"
+  },
+  "weather_wind_speed": "Wind Speed",
+  "@weather_wind_speed": {
+    "description": "Weather metric label"
+  },
+  "weather_aqi_full": "Air Quality Index",
+  "@weather_aqi_full": {
+    "description": "Weather hero card label"
+  },
+  "weather_cloud_cover": "Cloud Cover",
+  "@weather_cloud_cover": {
+    "description": "Weather hero card label"
+  },
+  "climate_shield_title": "Climate Shield",
+  "@climate_shield_title": {
+    "description": "Screen title"
+  },
+  "climate_hourly_forecast": "Hourly Forecast",
+  "@climate_hourly_forecast": {
+    "description": "Section title"
+  },
+  "climate_next_5h": "Next 5 hours",
+  "@climate_next_5h": {
+    "description": "Section subtitle"
+  },
+  "climate_weather_alerts": "Weather Alerts",
+  "@climate_weather_alerts": {
+    "description": "Section title"
+  },
+  "climate_no_alerts": "No active weather alerts.",
+  "@climate_no_alerts": {
+    "description": "Empty alerts state"
+  },
+  "climate_dismiss": "Dismiss",
+  "@climate_dismiss": {
+    "description": "Dismiss alert button"
+  },
+  "climate_full_forecast": "Full Forecast",
+  "@climate_full_forecast": {
+    "description": "Screen title"
+  },
+  "notifications_title": "Notifications",
+  "@notifications_title": {
+    "description": "Screen title"
+  },
+  "notifications_subtitle": "Farm weather alerts",
+  "@notifications_subtitle": {
+    "description": "Notifications subtitle"
+  },
+  "crop_doctor_subtitle_short": "AI-powered crop health analysis",
+  "@crop_doctor_subtitle_short": {
+    "description": "Crop Doctor header subtitle"
+  },
+  "crop_doctor_select_crop": "Select Your Crop",
+  "@crop_doctor_select_crop": {
+    "description": "Crop selector title"
+  },
+  "crop_doctor_select_crop_hint": "Choose the crop you want to inspect.",
+  "@crop_doctor_select_crop_hint": {
+    "description": "Crop selector subtitle"
+  },
+  "crop_doctor_scan_card_title": "Scan Your Plant Leaf",
+  "@crop_doctor_scan_card_title": {
+    "description": "Scan card title"
+  },
+  "crop_doctor_camera_btn": "Camera · Take a photo",
+  "@crop_doctor_camera_btn": {
+    "description": "Camera scan button"
+  },
+  "crop_doctor_gallery_btn": "Gallery · Upload image",
+  "@crop_doctor_gallery_btn": {
+    "description": "Gallery scan button"
+  },
+  "crop_doctor_no_scans_title": "No inspections yet",
+  "@crop_doctor_no_scans_title": {
+    "description": "Empty scans title"
+  },
+  "scan_result_title": "Leaf Inspection Result",
+  "@scan_result_title": {
+    "description": "Scan result screen title"
+  },
+  "scan_visible_symptoms": "Visible Symptoms",
+  "@scan_visible_symptoms": {
+    "description": "Scan result section"
+  },
+  "scan_possible_issues": "Possible Issues",
+  "@scan_possible_issues": {
+    "description": "Scan result section"
+  },
+  "scan_general_care_tips": "General Care Tips",
+  "@scan_general_care_tips": {
+    "description": "Scan result section"
+  },
+  "scan_ask_farmbrain": "Ask FarmBrain about this scan",
+  "@scan_ask_farmbrain": {
+    "description": "Scan result CTA"
+  },
+  "scan_treatment_options": "Treatment Options",
+  "@scan_treatment_options": {
+    "description": "Treatment section title"
+  },
+  "scan_pending_review_banner": "Reference guidance, expert review pending",
+  "@scan_pending_review_banner": {
+    "description": "Safety wording for unreviewed treatments"
+  },
+  "scan_usage_label": "Usage: {amount}",
+  "@scan_usage_label": {
+    "description": "Treatment usage",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scan_frequency_label": "Frequency: {freq}",
+  "@scan_frequency_label": {
+    "description": "Treatment frequency",
+    "placeholders": {
+      "freq": {
+        "type": "String"
+      }
+    }
+  },
+  "scan_phi_label": "Pre-harvest interval: {phi}",
+  "@scan_phi_label": {
+    "description": "Treatment PHI",
+    "placeholders": {
+      "phi": {
+        "type": "String"
+      }
+    }
+  },
+  "farmbrain_reload_tooltip": "Reload history",
+  "@farmbrain_reload_tooltip": {
+    "description": "Tooltip"
+  },
+  "farmbrain_powered_by": "Powered by Gemini · {context}",
+  "@farmbrain_powered_by": {
+    "description": "Header subtitle",
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "farmbrain_request_failed": "Request failed.",
+  "@farmbrain_request_failed": {
+    "description": "Error fallback"
+  },
+  "farmbrain_read_aloud_tooltip": "Read aloud",
+  "@farmbrain_read_aloud_tooltip": {
+    "description": "TTS button tooltip"
+  },
+  "farmbrain_chip_latest_scan": "Latest Scan",
+  "@farmbrain_chip_latest_scan": {
+    "description": "Suggestion chip title"
+  },
+  "farmbrain_chip_spray_safety": "Spray Safety",
+  "@farmbrain_chip_spray_safety": {
+    "description": "Suggestion chip title"
+  },
+  "farmbrain_chip_irrigation": "Irrigation",
+  "@farmbrain_chip_irrigation": {
+    "description": "Suggestion chip title"
+  },
+  "farmbrain_chip_soil_care": "Soil Care",
+  "@farmbrain_chip_soil_care": {
+    "description": "Suggestion chip title"
+  },
+  "farmbrain_chip_crop_health": "Crop Health",
+  "@farmbrain_chip_crop_health": {
+    "description": "Suggestion chip title"
+  },
+  "farmbrain_chip_pest_prevention": "Pest Prevention",
+  "@farmbrain_chip_pest_prevention": {
+    "description": "Suggestion chip title"
+  },
+  "my_farm_subtitle": "Farm Management",
+  "@my_farm_subtitle": {
+    "description": "Header subtitle"
+  },
+  "my_farm_sign_out": "Sign Out",
+  "@my_farm_sign_out": {
+    "description": "Sign out tooltip"
+  },
+  "my_farm_your_farm": "Your Farm",
+  "@my_farm_your_farm": {
+    "description": "My Farm heading"
+  },
+  "my_farm_registered": "Registered",
+  "@my_farm_registered": {
+    "description": "Farm status pill"
+  },
+  "my_farm_edit_details": "Edit Farm Details →",
+  "@my_farm_edit_details": {
+    "description": "Edit farm link"
+  },
+  "my_farm_field_monitoring": "Field Monitoring",
+  "@my_farm_field_monitoring": {
+    "description": "Monitoring card title"
+  },
+  "my_farm_no_sensors": "No sensors",
+  "@my_farm_no_sensors": {
+    "description": "Sensor status pill"
+  },
+  "my_farm_no_sensors_note": "No sensors connected to {plotName}. Readings appear only when verified data is available.",
+  "@my_farm_no_sensors_note": {
+    "description": "No sensors explanation",
+    "placeholders": {
+      "plotName": {
+        "type": "String"
+      }
+    }
+  },
+  "my_farm_your_plots": "Your Plots",
+  "@my_farm_your_plots": {
+    "description": "Plots section heading"
+  },
+  "my_farm_no_plots_yet": "No plots added yet",
+  "@my_farm_no_plots_yet": {
+    "description": "Empty plots title"
+  },
+  "my_farm_no_plots_desc": "Add your first plot to track crop, area, growth stage, and sowing date.",
+  "@my_farm_no_plots_desc": {
+    "description": "Empty plots subtitle"
+  },
+  "my_farm_add_first_plot": "Add First Plot",
+  "@my_farm_add_first_plot": {
+    "description": "Empty plots button"
+  },
+  "my_farm_location_not_set": "Location not set",
+  "@my_farm_location_not_set": {
+    "description": "Farm location missing"
+  },
+  "my_farm_area_not_set": "Area not set",
+  "@my_farm_area_not_set": {
+    "description": "Farm area missing"
+  },
+  "farm_reg_edit_title": "Edit Farm",
+  "@farm_reg_edit_title": {
+    "description": "App bar title"
+  },
+  "farm_reg_new_title": "Register Your Farm",
+  "@farm_reg_new_title": {
+    "description": "App bar title"
+  },
+  "farm_reg_step": "Step 1 of 2",
+  "@farm_reg_step": {
+    "description": "Step label"
+  },
+  "farm_reg_details": "Farm Details",
+  "@farm_reg_details": {
+    "description": "Section heading"
+  },
+  "farm_reg_name_label": "Farm Name *",
+  "@farm_reg_name_label": {
+    "description": "Field label"
+  },
+  "farm_reg_name_hint": "e.g., Green Valley Farm",
+  "@farm_reg_name_hint": {
+    "description": "Field hint"
+  },
+  "farm_reg_location_label": "Farm Location (search to set coordinates)",
+  "@farm_reg_location_label": {
+    "description": "Location label"
+  },
+  "farm_reg_location_hint": "e.g., Nashik or Erode",
+  "@farm_reg_location_hint": {
+    "description": "Location hint"
+  },
+  "farm_reg_search_btn": "Search",
+  "@farm_reg_search_btn": {
+    "description": "Search location button"
+  },
+  "farm_reg_type_label": "Farm Type",
+  "@farm_reg_type_label": {
+    "description": "Farm type label"
+  },
+  "farm_reg_area_label": "Total Farm Area",
+  "@farm_reg_area_label": {
+    "description": "Total area label"
+  },
+  "farm_reg_area_hint": "e.g., 4.5",
+  "@farm_reg_area_hint": {
+    "description": "Area hint"
+  },
+  "farm_reg_area_invalid": "Enter a positive number",
+  "@farm_reg_area_invalid": {
+    "description": "Area validation"
+  },
+  "farm_reg_unit_label": "Area Unit",
+  "@farm_reg_unit_label": {
+    "description": "Unit label"
+  },
+  "farm_reg_save_btn": "Save Farm Changes",
+  "@farm_reg_save_btn": {
+    "description": "Save edit button"
+  },
+  "farm_reg_continue_btn": "Continue to Add Plot →",
+  "@farm_reg_continue_btn": {
+    "description": "Continue button"
+  },
+  "add_plot_edit_title": "Edit Plot",
+  "@add_plot_edit_title": {
+    "description": "App bar title"
+  },
+  "add_plot_new_title": "Add New Plot",
+  "@add_plot_new_title": {
+    "description": "App bar title"
+  },
+  "add_plot_step": "Step 2 of 2",
+  "@add_plot_step": {
+    "description": "Step label"
+  },
+  "add_plot_details": "Plot Details",
+  "@add_plot_details": {
+    "description": "Section heading"
+  },
+  "add_plot_name_label": "Plot Name *",
+  "@add_plot_name_label": {
+    "description": "Field label"
+  },
+  "add_plot_name_hint": "e.g., North Field / Zone A",
+  "@add_plot_name_hint": {
+    "description": "Field hint"
+  },
+  "add_plot_area_label": "Plot Area *",
+  "@add_plot_area_label": {
+    "description": "Field label"
+  },
+  "add_plot_area_hint": "e.g., 2.0",
+  "@add_plot_area_hint": {
+    "description": "Field hint"
+  },
+  "add_plot_area_invalid": "Enter valid area",
+  "@add_plot_area_invalid": {
+    "description": "Validation error"
+  },
+  "add_plot_unit_label": "Area Unit *",
+  "@add_plot_unit_label": {
+    "description": "Field label"
+  },
+  "add_plot_growing_label": "What are you growing?",
+  "@add_plot_growing_label": {
+    "description": "Crop picker title"
+  },
+  "add_plot_crop_details": "Crop Details",
+  "@add_plot_crop_details": {
+    "description": "Section heading"
+  },
+  "add_plot_stage_label": "Growth Stage *",
+  "@add_plot_stage_label": {
+    "description": "Field label"
+  },
+  "add_plot_sowing_label": "Sowing Date (YYYY-MM-DD)",
+  "@add_plot_sowing_label": {
+    "description": "Field label"
+  },
+  "add_plot_sowing_hint": "Select sowing date",
+  "@add_plot_sowing_hint": {
+    "description": "Field hint"
+  },
+  "add_plot_save_btn": "Save Plot Changes",
+  "@add_plot_save_btn": {
+    "description": "Save edit button"
+  },
+  "add_plot_create_btn": "Save & Create Plot",
+  "@add_plot_create_btn": {
+    "description": "Create button"
+  },
+  "plot_details_title": "Plot Details",
+  "@plot_details_title": {
+    "description": "Screen title"
+  },
+  "plot_details_not_found": "Plot not found.",
+  "@plot_details_not_found": {
+    "description": "Empty state"
+  },
+  "plot_details_delete_title": "Delete Plot?",
+  "@plot_details_delete_title": {
+    "description": "Confirm dialog title"
+  },
+  "plot_details_delete_body": "Are you sure you want to delete {name}?",
+  "@plot_details_delete_body": {
+    "description": "Confirm dialog body",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plot_details_delete_btn": "Delete",
+  "@plot_details_delete_btn": {
+    "description": "Delete button"
+  },
+  "plot_details_deleting": "Deleting...",
+  "@plot_details_deleting": {
+    "description": "Deleting state"
+  },
+  "plot_details_delete_plot_btn": "Delete Plot",
+  "@plot_details_delete_plot_btn": {
+    "description": "Delete plot button"
+  },
+  "plot_details_sown_label": "SOWN",
+  "@plot_details_sown_label": {
+    "description": "Metric label"
+  },
+  "plot_details_area_label": "AREA",
+  "@plot_details_area_label": {
+    "description": "Metric label"
+  },
+  "plot_details_stage_label": "STAGE",
+  "@plot_details_stage_label": {
+    "description": "Metric label"
+  },
+  "plot_details_env_readings": "Environmental Readings",
+  "@plot_details_env_readings": {
+    "description": "Section heading"
+  },
+  "activity_history_title": "Activity History",
+  "@activity_history_title": {
+    "description": "Screen title"
+  },
+  "irrigation_soil_moisture": "Soil Moisture",
+  "@irrigation_soil_moisture": {
+    "description": "Metric label"
+  },
+  "irrigation_water_today": "Water Today",
+  "@irrigation_water_today": {
+    "description": "Metric label"
+  },
+  "irrigation_last_irrigation": "Last Irrigation",
+  "@irrigation_last_irrigation": {
+    "description": "Metric label"
+  },
+  "irrigation_schedule_tile": "Irrigation\nSchedule",
+  "@irrigation_schedule_tile": {
+    "description": "Quick tile"
+  },
+  "irrigation_zone_tile": "Zone\nControl",
+  "@irrigation_zone_tile": {
+    "description": "Quick tile"
+  },
+  "irrigation_usage_tile": "Water\nUsage",
+  "@irrigation_usage_tile": {
+    "description": "Quick tile"
+  },
+  "irrigation_settings_tile": "Irrigation\nSettings",
+  "@irrigation_settings_tile": {
+    "description": "Quick tile"
+  },
+  "irrigation_log_btn": "Log Irrigation",
+  "@irrigation_log_btn": {
+    "description": "Button label"
+  },
+  "irrigation_recommendation": "Irrigation Recommendation",
+  "@irrigation_recommendation": {
+    "description": "Card heading"
+  },
+  "irrigation_moisture_trend": "Moisture Trend (7 Days)",
+  "@irrigation_moisture_trend": {
+    "description": "Chart heading"
+  },
+  "irrigation_no_trend": "No modelled moisture trend available.",
+  "@irrigation_no_trend": {
+    "description": "Empty chart state"
+  },
+  "irrigation_plot_label": "Plot",
+  "@irrigation_plot_label": {
+    "description": "Form label"
+  },
+  "irrigation_litres_label": "Litres (optional)",
+  "@irrigation_litres_label": {
+    "description": "Form label"
+  },
+  "irrigation_minutes_label": "Minutes (optional)",
+  "@irrigation_minutes_label": {
+    "description": "Form label"
+  },
+  "irrigation_method_label": "Method",
+  "@irrigation_method_label": {
+    "description": "Form label"
+  },
+  "irrigation_note_label": "Note (optional)",
+  "@irrigation_note_label": {
+    "description": "Form label"
+  },
+  "irrigation_saving": "Saving...",
+  "@irrigation_saving": {
+    "description": "Saving state"
+  },
+  "irrigation_save_log": "Save Irrigation Log",
+  "@irrigation_save_log": {
+    "description": "Save button"
+  },
+  "irrigation_schedule_title": "Irrigation Schedule",
+  "@irrigation_schedule_title": {
+    "description": "Screen title"
+  },
+  "irrigation_new_reminder": "New Reminder",
+  "@irrigation_new_reminder": {
+    "description": "Dialog title"
+  },
+  "irrigation_reminder_title": "Title",
+  "@irrigation_reminder_title": {
+    "description": "Field label"
+  },
+  "irrigation_reminder_time": "Time (HH:MM)",
+  "@irrigation_reminder_time": {
+    "description": "Field label"
+  },
+  "irrigation_no_reminders": "No irrigation reminders yet. Tap + to create one.",
+  "@irrigation_no_reminders": {
+    "description": "Empty state"
+  },
+  "irrigation_zone_control": "Zone Control",
+  "@irrigation_zone_control": {
+    "description": "Screen title"
+  },
+  "irrigation_no_farm_plots": "No plots registered for this farm yet.",
+  "@irrigation_no_farm_plots": {
+    "description": "Empty state"
+  },
+  "irrigation_water_usage": "Water Usage",
+  "@irrigation_water_usage": {
+    "description": "Screen title"
+  },
+  "irrigation_today_log": "Today (Your Log)",
+  "@irrigation_today_log": {
+    "description": "Usage heading"
+  },
+  "irrigation_last_7d_log": "Last 7 Days (Your Log)",
+  "@irrigation_last_7d_log": {
+    "description": "Usage heading"
+  },
+  "irrigation_no_logs_yet": "No irrigation logged yet.",
+  "@irrigation_no_logs_yet": {
+    "description": "Empty state"
+  },
+  "irrigation_settings_title": "Irrigation Settings",
+  "@irrigation_settings_title": {
+    "description": "Screen title"
+  },
+  "irrigation_soil_type": "Soil Type",
+  "@irrigation_soil_type": {
+    "description": "Field label"
+  },
+  "irrigation_method": "Irrigation Method",
+  "@irrigation_method": {
+    "description": "Field label"
+  },
+  "irrigation_flow_rate": "Flow Rate (litres per minute, optional)",
+  "@irrigation_flow_rate": {
+    "description": "Field label"
+  },
+  "irrigation_save_settings": "Save Settings",
+  "@irrigation_save_settings": {
+    "description": "Save button"
+  },
+  "cond_clear_sky": "Clear Sky",
+  "@cond_clear_sky": {
+    "description": "Weather condition enum"
+  },
+  "cond_partly_cloudy": "Partly Cloudy",
+  "@cond_partly_cloudy": {
+    "description": "Weather condition enum"
+  },
+  "cond_overcast": "Overcast",
+  "@cond_overcast": {
+    "description": "Weather condition enum"
+  },
+  "cond_foggy": "Foggy",
+  "@cond_foggy": {
+    "description": "Weather condition enum"
+  },
+  "cond_drizzle": "Drizzle",
+  "@cond_drizzle": {
+    "description": "Weather condition enum"
+  },
+  "cond_rain": "Rain",
+  "@cond_rain": {
+    "description": "Weather condition enum"
+  },
+  "cond_thunderstorm": "Thunderstorm",
+  "@cond_thunderstorm": {
+    "description": "Weather condition enum"
+  },
+  "cond_snow": "Snow",
+  "@cond_snow": {
+    "description": "Weather condition enum"
+  },
+  "cond_mixed": "Mixed Conditions",
+  "@cond_mixed": {
+    "description": "Weather condition enum"
+  },
+  "cond_unavailable": "Unavailable",
+  "@cond_unavailable": {
+    "description": "Weather condition enum"
+  },
+  "src_live": "Live",
+  "@src_live": {
+    "description": "Data source label"
+  },
+  "src_cached": "Cached",
+  "@src_cached": {
+    "description": "Data source label"
+  },
+  "src_stale_cached": "Stale · Cached",
+  "@src_stale_cached": {
+    "description": "Data source label"
+  },
+  "src_demo": "Demo",
+  "@src_demo": {
+    "description": "Data source label"
+  },
+  "src_unavailable": "Unavailable",
+  "@src_unavailable": {
+    "description": "Data source label"
+  },
+  "irr_status_today": "Irrigate today",
+  "@irr_status_today": {
+    "description": "Irrigation status enum"
+  },
+  "irr_status_within_24h": "Within 24 hours",
+  "@irr_status_within_24h": {
+    "description": "Irrigation status enum"
+  },
+  "irr_status_not_needed": "Not needed",
+  "@irr_status_not_needed": {
+    "description": "Irrigation status enum"
+  },
+  "irr_status_insufficient": "Insufficient data",
+  "@irr_status_insufficient": {
+    "description": "Irrigation status enum"
+  },
+  "stage_seedling": "Seedling",
+  "@stage_seedling": {
+    "description": "Growth stage enum"
+  },
+  "stage_vegetative": "Vegetative",
+  "@stage_vegetative": {
+    "description": "Growth stage enum"
+  },
+  "stage_flowering": "Flowering",
+  "@stage_flowering": {
+    "description": "Growth stage enum"
+  },
+  "stage_fruiting": "Fruiting",
+  "@stage_fruiting": {
+    "description": "Growth stage enum"
+  },
+  "stage_harvest": "Harvest",
+  "@stage_harvest": {
+    "description": "Growth stage enum"
+  },
+  "stage_tillering": "Tillering",
+  "@stage_tillering": {
+    "description": "Growth stage enum"
+  },
+  "stage_panicle": "Panicle initiation",
+  "@stage_panicle": {
+    "description": "Growth stage enum"
+  },
+  "crop_tomato": "Tomato",
+  "@crop_tomato": {
+    "description": "Crop enum"
+  },
+  "crop_green_gram": "Green Gram",
+  "@crop_green_gram": {
+    "description": "Crop enum"
+  },
+  "crop_black_gram": "Black Gram",
+  "@crop_black_gram": {
+    "description": "Crop enum"
+  },
+  "crop_maize": "Maize",
+  "@crop_maize": {
+    "description": "Crop enum"
+  },
+  "crop_rice": "Rice",
+  "@crop_rice": {
+    "description": "Crop enum"
+  },
+  "crop_wheat": "Wheat",
+  "@crop_wheat": {
+    "description": "Crop enum"
+  },
+  "crop_cotton": "Cotton",
+  "@crop_cotton": {
+    "description": "Crop enum"
+  },
+  "crop_chilli": "Chilli",
+  "@crop_chilli": {
+    "description": "Crop enum"
+  },
+  "crop_onion": "Onion",
+  "@crop_onion": {
+    "description": "Crop enum"
+  },
+  "crop_other": "Other",
+  "@crop_other": {
+    "description": "Crop enum"
+  },
+  "unit_acre": "{count, plural, =1{acre} other{acres}}",
+  "@unit_acre": {
+    "description": "Area unit plural",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unit_hectare": "{count, plural, =1{hectare} other{hectares}}",
+  "@unit_hectare": {
+    "description": "Area unit plural",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unit_cent": "{count, plural, =1{cent} other{cents}}",
+  "@unit_cent": {
+    "description": "Area unit plural",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "severity_high": "High",
+  "@severity_high": {
+    "description": "Alert severity enum"
+  },
+  "severity_medium": "Medium",
+  "@severity_medium": {
+    "description": "Alert severity enum"
+  },
+  "severity_low": "Low",
+  "@severity_low": {
+    "description": "Alert severity enum"
+  },
+  "err_timeout": "Request timed out. Please check your connection and retry.",
+  "@err_timeout": {
+    "description": "API error code: timeout"
+  },
+  "err_network": "Could not reach the server. Please check your internet connection.",
+  "@err_network": {
+    "description": "API error code: network_error"
+  },
+  "err_rate_limit": "AI is busy, please try again in a moment.",
+  "@err_rate_limit": {
+    "description": "API error code: gemini_rate_limit"
+  },
+  "err_ai_failed": "AI service failed to respond. Please try again.",
+  "@err_ai_failed": {
+    "description": "API error code: gemini_error"
+  },
+  "err_missing_api_url": "Server URL is not configured in this build.",
+  "@err_missing_api_url": {
+    "description": "API error code: missing_api_url"
+  },
+  "err_generic": "Something went wrong. Please retry.",
+  "@err_generic": {
+    "description": "Generic API error"
+  },
+  "irr_reason_missing_inputs": "Missing required inputs: {missing}.",
+  "@irr_reason_missing_inputs": {
+    "description": "Feature C parameterized template or tag",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      }
+    }
+  },
+  "irr_reason_rain_covers_need": "Recent/forecast rain ({rainMm} mm effective) covers today's {crop} water need ({needMm} mm).",
+  "@irr_reason_rain_covers_need": {
+    "description": "Feature C parameterized template or tag",
+    "placeholders": {
+      "rainMm": {
+        "type": "String"
+      },
+      "crop": {
+        "type": "String"
+      },
+      "needMm": {
+        "type": "String"
+      }
+    }
+  },
+  "irr_reason_moderate_deficit": "Moderate water deficit for {crop} ({stage}); plan irrigation within 24 hours.",
+  "@irr_reason_moderate_deficit": {
+    "description": "Feature C parameterized template or tag",
+    "placeholders": {
+      "crop": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "irr_reason_today_deficit": "Modelled ET0 ({et0Mm} mm) exceeds effective rain; irrigate {crop} ({stage}) today.",
+  "@irr_reason_today_deficit": {
+    "description": "Feature C parameterized template or tag",
+    "placeholders": {
+      "et0Mm": {
+        "type": "String"
+      },
+      "crop": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "treatment_translation_pending": "Translation pending review",
+  "@treatment_translation_pending": {
+    "description": "Feature C parameterized template or tag"
+  },
+  "treatment_english_only": "English only",
+  "@treatment_english_only": {
+    "description": "Feature C parameterized template or tag"
+  }
+}

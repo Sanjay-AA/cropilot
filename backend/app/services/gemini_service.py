@@ -246,6 +246,7 @@ class GeminiChatService:
         response_style: str = "default",
         has_scan: bool = False,
         include_followups: bool = False,
+        language: str = "en",
     ) -> str:
         self._require_api_key()
         contents = self._build_contents(
@@ -258,6 +259,7 @@ class GeminiChatService:
             farm_context=farm_context,
             response_style=response_style,
             include_followups=include_followups,
+            language=language,
         )
         tier, primary_model, fallback_model = self._resolve_models(
             user_message, has_scan=has_scan or (image_bytes is not None)
@@ -319,7 +321,10 @@ class GeminiChatService:
                     timeout=self._timeout,
                 )
             except (genai_errors.APIError, TimeoutError) as exc:
-                should_fallback = isinstance(exc, TimeoutError) or is_rate_limit_error(exc)
+                is_transient = isinstance(exc, genai_errors.APIError) and exc.code in (429, 503)
+                should_fallback = (
+                    isinstance(exc, TimeoutError) or is_rate_limit_error(exc) or is_transient
+                )
                 if should_fallback and primary_model != fallback_model:
                     logger.warning(
                         "Primary model %s failed (%s); falling back to %s",
@@ -386,6 +391,7 @@ class GeminiChatService:
         image_mime_type: str = "image/jpeg",
         response_style: str = "default",
         has_scan: bool = False,
+        language: str = "en",
     ) -> AsyncIterator[dict[str, Any]]:
         """Stream reply tokens, withholding the ---FOLLOWUPS--- tail until completion."""
         self._require_api_key()
@@ -400,6 +406,7 @@ class GeminiChatService:
             farm_context=farm_context,
             response_style=response_style,
             include_followups=include_followups,
+            language=language,
         )
         tier, primary_model, fallback_model = self._resolve_models(
             user_message, has_scan=has_scan or (image_bytes is not None)

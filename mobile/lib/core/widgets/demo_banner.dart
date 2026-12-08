@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../auth/demo_provider.dart';
 import '../theme/app_theme.dart';
 
@@ -8,26 +9,32 @@ import '../theme/app_theme.dart';
 class DemoModeBanner extends ConsumerWidget {
   const DemoModeBanner({super.key});
 
-  static const _scenarios = [
-    (id: 'dry_spell', label: 'Dry spell'),
-    (id: 'rainy_week', label: 'Rainy week'),
-    (id: 'normal', label: 'Normal'),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final demo = ref.watch(demoProvider);
     if (!demo.isDemo) return const SizedBox.shrink();
 
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final scenarios = [
+      (id: 'dry_spell', label: l10n?.demo_scenario_dry ?? 'Dry spell'),
+      (id: 'rainy_week', label: l10n?.demo_scenario_rainy ?? 'Rainy week'),
+      (id: 'normal', label: l10n?.demo_scenario_normal ?? 'Normal'),
+    ];
+
+    final c = context.appColors;
+    final bgColor = c.isDark ? const Color(0xFF33270B) : const Color(0xFFFEF3C7);
+    final fgColor = c.isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+    final borderColor = c.isDark ? const Color(0xFFB45309) : const Color(0xFFF59E0B);
+
     return Material(
-      color: const Color(0xFFFEF3C7),
+      color: bgColor,
       child: SafeArea(
         bottom: false,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFF59E0B))),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: borderColor)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -35,15 +42,16 @@ class DemoModeBanner extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.science_outlined, size: 15, color: Color(0xFF92400E)),
+                  Icon(Icons.science_outlined, size: 15, color: fgColor),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'DEMO MODE. Simulated data, not real sensors',
+                      l10n?.demo_banner_text ??
+                          'DEMO MODE. Simulated data, not real sensors',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF92400E),
+                        color: fgColor,
                       ),
                     ),
                   ),
@@ -56,12 +64,12 @@ class DemoModeBanner extends ConsumerWidget {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text(
-                      'Reset demo',
+                    child: Text(
+                      l10n?.demo_reset ?? 'Reset demo',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF92400E),
+                        color: fgColor,
                       ),
                     ),
                   ),
@@ -73,12 +81,12 @@ class DemoModeBanner extends ConsumerWidget {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text(
-                      'Exit demo',
+                    child: Text(
+                      l10n?.demo_exit ?? 'Exit demo',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.error,
+                        color: c.error,
                       ),
                     ),
                   ),
@@ -88,7 +96,7 @@ class DemoModeBanner extends ConsumerWidget {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: _scenarios.map((s) {
+                  children: scenarios.map((s) {
                     final selected = demo.scenario == s.id;
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
@@ -100,11 +108,11 @@ class DemoModeBanner extends ConsumerWidget {
                             : (_) => ref.read(demoProvider.notifier).setScenario(s.id),
                         visualDensity: VisualDensity.compact,
                         selectedColor: const Color(0xFFD97706),
-                        backgroundColor: Colors.white,
+                        backgroundColor: c.surface,
                         labelStyle: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : const Color(0xFF78350F),
+                          color: selected ? AppColors.white : fgColor,
                         ),
                       ),
                     );

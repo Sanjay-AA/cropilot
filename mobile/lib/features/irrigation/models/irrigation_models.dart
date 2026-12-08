@@ -23,6 +23,8 @@ class IrrigationRecommendation {
     required this.status,
     this.depthRangeMm,
     required this.reason,
+    this.reasonCode,
+    this.reasonParams,
     this.missingInputs = const [],
     required this.source,
     required this.defaultsNotice,
@@ -34,6 +36,8 @@ class IrrigationRecommendation {
   final String status;
   final String? depthRangeMm;
   final String reason;
+  final String? reasonCode;
+  final Map<String, dynamic>? reasonParams;
   final List<String> missingInputs;
   final String source;
   final String defaultsNotice;
@@ -47,6 +51,10 @@ class IrrigationRecommendation {
       status: asNullableString(json['status']) ?? 'insufficient_data',
       depthRangeMm: asNullableString(json['depth_range_mm']),
       reason: asNullableString(json['reason']) ?? '',
+      reasonCode: asNullableString(json['reason_code']),
+      reasonParams: json['reason_params'] is Map<String, dynamic>
+          ? json['reason_params'] as Map<String, dynamic>
+          : null,
       missingInputs: rawMissing is List
           ? rawMissing.whereType<String>().toList()
           : const [],

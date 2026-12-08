@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/network/api_client.dart';
+import '../../../core/l10n/backend_l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../providers/weather_provider.dart';
@@ -26,12 +27,14 @@ class ClimateShieldScreen extends ConsumerWidget {
     final alertsAsync = ref.watch(weatherAlertsProvider);
     final farms = ref.watch(myFarmProvider).value?.farms ?? const [];
     final selectedFarmId = ref.watch(selectedWeatherFarmIdProvider);
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final c = context.appColors;
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Climate Shield', style: textTheme.titleLarge),
-        backgroundColor: AppColors.bgApp,
+        title: Text(l10n?.homeClimateShield ?? 'Climate Shield', style: textTheme.titleLarge),
+        backgroundColor: c.bgApp,
         elevation: 0,
       ),
       body: weatherAsync.when(
@@ -40,7 +43,7 @@ class ClimateShieldScreen extends ConsumerWidget {
           child: WeatherHeroSkeleton(),
         ),
         error: (err, _) {
-          final msg = err is ApiException ? err.message : 'Unable to load Climate Shield.';
+          final msg = BackendL10n.apiError(context, err);
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: ErrorRetryCard(
@@ -136,8 +139,17 @@ class ClimateShieldScreen extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Hourly Forecast', style: textTheme.titleMedium),
-                            Text('Next 5 hours', style: textTheme.bodySmall),
+                            Expanded(
+                              child: Text(
+                                l10n?.climate_hourly_forecast ?? 'Hourly Forecast',
+                                style: textTheme.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              l10n?.climate_next_5h ?? 'Next 5 hours',
+                              style: textTheme.bodySmall,
+                            ),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -200,7 +212,12 @@ class ClimateShieldScreen extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('7-Day Forecast', style: textTheme.titleMedium),
+                            Expanded(
+                              child: Text(
+                                l10n?.homeViewForecast ?? '7-Day Forecast',
+                                style: textTheme.titleMedium,
+                              ),
+                            ),
                             TextButton(
                               onPressed: () =>
                                   context.push('/climate-shield/forecast', extra: weather),

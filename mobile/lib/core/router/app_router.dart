@@ -15,6 +15,8 @@ import '../../features/my_farm/screens/activity_history_screen.dart';
 import '../../features/my_farm/screens/add_plot_screen.dart';
 import '../../features/my_farm/screens/farm_registration_screen.dart';
 import '../../features/my_farm/screens/plot_details_screen.dart';
+import '../../features/settings/screens/language_picker_screen.dart';
+import '../../features/settings/screens/settings_screen.dart';
 import '../../features/shell/main_shell_screen.dart';
 import '../../features/weather/models/weather_models.dart';
 import '../../features/weather/screens/climate_shield_screen.dart';
@@ -22,10 +24,14 @@ import '../../features/weather/screens/full_forecast_screen.dart';
 import '../../features/weather/screens/notifications_screen.dart';
 import '../auth/auth_provider.dart';
 import '../auth/demo_provider.dart';
+import '../preferences/app_preferences_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final supabase = ref.watch(supabaseClientProvider);
   final isDemo = ref.watch(demoProvider.select((s) => s.isDemo));
+  final hasSelectedLang = ref.watch(
+    appPreferencesProvider.select((s) => s.hasSelectedLanguage),
+  );
   final refreshNotifier = AuthRouterNotifier(supabase);
   ref.onDispose(refreshNotifier.dispose);
 
@@ -35,17 +41,29 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final isLoggedIn = supabase.auth.currentSession != null || isDemo;
       final location = state.matchedLocation;
+      final isLangPicker = location == '/language-picker';
       final isAuthRoute = location == '/login' || location == '/signup';
 
-      if (!isLoggedIn && !isAuthRoute) {
+      if (!isLoggedIn && !hasSelectedLang && !isLangPicker) {
+        return '/language-picker';
+      }
+      if (!isLoggedIn && !isAuthRoute && !isLangPicker) {
         return '/login';
       }
-      if (isLoggedIn && isAuthRoute) {
+      if (isLoggedIn && (isAuthRoute || isLangPicker)) {
         return '/home';
       }
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/language-picker',
+        builder: (context, state) => const LanguagePickerScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),

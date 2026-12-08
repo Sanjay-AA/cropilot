@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.auth import AuthenticatedUser, get_current_user
+from app.i18n import resolve_language
 from app.schemas import ScanResultOut, TreatmentOptionsGrouped
 from app.services.crop_doctor_service import CropDoctorService, get_crop_doctor_service
 from app.services.demo_service import table_name
@@ -64,6 +65,7 @@ def _row_to_scan_out(
 async def list_scans(
     user: AuthenticatedUser = Depends(get_current_user),
     db: SupabaseRestClient = Depends(get_supabase_client),
+    lang: str = Depends(resolve_language),
 ) -> list[ScanResultOut]:
     rows = await db.request(
         "GET",
@@ -84,6 +86,7 @@ async def list_scans(
             crop=str(row.get("crop") or ""),
             issue_keys=row.get("issue_keys") or [],
             access_token=user.access_token,
+            lang=lang,
         )
         results.append(_row_to_scan_out(row, signed_url, treatments))
     return results
@@ -96,6 +99,7 @@ async def scan_leaf(
     user: AuthenticatedUser = Depends(get_current_user),
     db: SupabaseRestClient = Depends(get_supabase_client),
     vision: CropDoctorService = Depends(get_crop_doctor_service),
+    lang: str = Depends(resolve_language),
 ) -> ScanResultOut:
     image_bytes = await image.read()
     if not image_bytes:
@@ -139,11 +143,19 @@ async def scan_leaf(
     )
 
     # 2. Analyze leaf with Gemini Vision (retries once on invalid JSON)
-    result = await vision.analyze_leaf(
-        image_bytes=image_bytes,
-        crop=crop.strip(),
-        mime_type=mime_type,
-    )
+    if isinstance(vision, CropDoctorService):
+        result = await vision.analyze_leaf(
+            image_bytes=image_bytes,
+            crop=crop.strip(),
+            mime_type=mime_type,
+            language=lang,
+        )
+    else:
+        result = await vision.analyze_leaf(
+            image_bytes=image_bytes,
+            crop=crop.strip(),
+            mime_type=mime_type,
+        )
 
     # 3. Save structured scan record in public.scans or demo_scans (no numeric confidence)
     scan_body: dict = {
@@ -187,5 +199,6 @@ async def scan_leaf(
         crop=crop.strip(),
         issue_keys=result.issue_keys,
         access_token=user.access_token,
+        lang=lang,
     )
     return _row_to_scan_out(row, signed_url, treatments)

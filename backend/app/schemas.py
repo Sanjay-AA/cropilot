@@ -77,6 +77,7 @@ class FarmBrainChatRequest(BaseModel):
     scan_id: str | None = Field(default=None, max_length=64)
     farm_id: str | None = Field(default=None, max_length=64)
     response_style: Literal["default", "spoken"] = "default"
+    lang: Literal["en", "ta", "hi"] | None = None
 
 
 class FarmBrainChatResponse(BaseModel):
@@ -86,7 +87,19 @@ class FarmBrainChatResponse(BaseModel):
     follow_ups: list[str] = Field(default_factory=list)
 
 
+class ProfilePreferencesUpdate(BaseModel):
+    preferred_language: Literal["en", "ta", "hi"] | None = None
+    theme_mode: Literal["system", "light", "dark"] | None = None
+
+
+class ProfilePreferencesOut(BaseModel):
+    user_id: str
+    preferred_language: str | None = None
+    theme_mode: str | None = None
+
+
 class ChatMessageOut(BaseModel):
+
     id: str
     conversation_id: str
     role: str
@@ -112,6 +125,7 @@ class TreatmentGuidelineOut(BaseModel):
     source_url: str = ""
     source_year: int | None = None
     review_status: str = "pending_expert_review"
+    translation_status: str = "english"
 
 
 class TreatmentOptionsGrouped(BaseModel):

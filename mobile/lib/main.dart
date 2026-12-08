@@ -1,13 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/app_config.dart';
+import 'core/l10n/pseudo_localizations.dart';
+import 'core/preferences/app_preferences_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/demo_banner.dart';
+import 'l10n/app_localizations.dart';
 
 Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +24,7 @@ Future<void> main() async {
     return;
   }
 
+  final prefs = await SharedPreferences.getInstance();
   final supabaseUrl = AppConfig.normalizedSupabaseUrl;
   if (kDebugMode) {
     debugPrint('SUPABASE_URL=$supabaseUrl');
@@ -31,20 +37,54 @@ Future<void> main() async {
   );
   FlutterNativeSplash.remove();
 
-  runApp(const ProviderScope(child: CropilotApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
+      child: const CropilotApp(),
+    ),
+  );
 }
 
-class CropilotApp extends ConsumerWidget {
+class CropilotApp extends ConsumerStatefulWidget {
   const CropilotApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CropilotApp> createState() => _CropilotAppState();
+}
+
+class _CropilotAppState extends ConsumerState<CropilotApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(appPreferencesProvider.notifier).syncFromProfile();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final prefs = ref.watch(appPreferencesProvider);
+    final locale = prefs.locale;
+    final usePseudo = kDebugMode && prefs.pseudoLanguageEnabled;
 
     return MaterialApp.router(
+      key: ValueKey('cropilot_${locale.languageCode}_$usePseudo'),
       title: 'CROPILOT',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: [
+        if (usePseudo) PseudoAppLocalizations.delegate else AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: AppTheme.lightFor(locale),
+      darkTheme: AppTheme.darkFor(locale),
+      themeMode: prefs.themeMode,
       routerConfig: router,
       builder: (context, child) => Column(
         children: [

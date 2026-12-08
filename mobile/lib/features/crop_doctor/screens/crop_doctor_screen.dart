@@ -7,7 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/l10n/backend_l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/scan_models.dart';
 import '../providers/crop_doctor_provider.dart';
@@ -118,21 +120,37 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Crop Doctor', style: textTheme.headlineMedium),
-                    Text('AI-powered crop health analysis', style: textTheme.bodySmall),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.cropDoctorTitle ??
+                            'Crop Doctor',
+                        style: textTheme.headlineMedium,
+                      ),
+                      Text(
+                        Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.crop_doctor_subtitle_short ??
+                            'AI-powered crop health analysis',
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 Container(
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryTint,
+                    color: context.appColors.primaryTint,
                     borderRadius: BorderRadius.circular(AppRadii.lg),
                   ),
-                  child: const Icon(Icons.document_scanner_outlined, color: AppColors.primary),
+                  child: Icon(
+                    Icons.document_scanner_outlined,
+                    color: context.appColors.primary,
+                  ),
                 ),
               ],
             ),
@@ -143,9 +161,19 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Select Your Crop', style: textTheme.titleMedium),
+                  Text(
+                    Localizations.of<AppLocalizations>(context, AppLocalizations)
+                            ?.crop_doctor_select_crop ??
+                        'Select Your Crop',
+                    style: textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 2),
-                  Text('Choose the crop you want to inspect.', style: textTheme.bodySmall),
+                  Text(
+                    Localizations.of<AppLocalizations>(context, AppLocalizations)
+                            ?.crop_doctor_select_crop_hint ??
+                        'Choose the crop you want to inspect.',
+                    style: textTheme.bodySmall,
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   Wrap(
                     spacing: 8,
@@ -157,21 +185,31 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (active) ...[
-                              const Icon(Icons.check, size: 14, color: AppColors.white),
+                              Icon(
+                                Icons.check,
+                                size: 14,
+                                color: context.appColors.isDark
+                                    ? const Color(0xFF062111)
+                                    : AppColors.white,
+                              ),
                               const SizedBox(width: 4),
                             ],
-                            Text(crop),
+                            Text(BackendL10n.cropName(context, crop)),
                           ],
                         ),
                         selected: active,
                         showCheckmark: false,
                         onSelected: _scanning ? null : (_) => setState(() => _selectedCrop = crop),
-                        selectedColor: AppColors.primary,
-                        backgroundColor: AppColors.bgSoft,
+                        selectedColor: context.appColors.primary,
+                        backgroundColor: context.appColors.surfaceSoft,
                         labelStyle: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: active ? AppColors.white : AppColors.textPrimary,
+                          color: active
+                              ? (context.appColors.isDark
+                                  ? const Color(0xFF062111)
+                                  : AppColors.white)
+                              : context.appColors.textPrimary,
                         ),
                       );
                     }).toList(),
@@ -196,7 +234,12 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
                     child: const Icon(Icons.center_focus_strong_outlined, color: AppColors.primary, size: 28),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Text('Scan Your Plant Leaf', style: textTheme.titleLarge),
+                  Text(
+                    Localizations.of<AppLocalizations>(context, AppLocalizations)
+                            ?.crop_doctor_scan_card_title ??
+                        'Scan Your Plant Leaf',
+                    style: textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Capture a clear image of the affected leaf for inspection.',
@@ -222,21 +265,29 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
                     ElevatedButton.icon(
                       onPressed: () => _pickAndScan(ImageSource.camera),
                       icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                      label: const Text('Camera · Take a photo'),
+                      label: Text(
+                        Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.crop_doctor_camera_btn ??
+                            'Camera · Take a photo',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: () => _pickAndScan(ImageSource.gallery),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(46),
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: AppColors.borderInput),
+                        foregroundColor: context.appColors.textPrimary,
+                        side: BorderSide(color: context.appColors.borderInput),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppRadii.lg),
                         ),
                       ),
                       icon: const Icon(Icons.photo_library_outlined, size: 18),
-                      label: const Text('Gallery · Upload image'),
+                      label: Text(
+                        Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.crop_doctor_gallery_btn ??
+                            'Gallery · Upload image',
+                      ),
                     ),
                   ],
                   if (_scanError != null) ...[
@@ -264,18 +315,21 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
             const SizedBox(height: AppSpacing.lg),
 
             // Recent Inspections
-            Text('Recent Inspections', style: textTheme.titleLarge),
+            Text(
+              Localizations.of<AppLocalizations>(context, AppLocalizations)
+                      ?.cropDoctorRecentScans ??
+                  'Recent Inspections',
+              style: textTheme.titleLarge,
+            ),
             const SizedBox(height: AppSpacing.sm),
 
             scansAsync.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+              loading: () => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator(color: context.appColors.primary)),
               ),
               error: (err, _) {
-                final msg = err is ApiException
-                    ? err.message
-                    : 'Could not load recent scans (${err.runtimeType}): $err';
+                final msg = BackendL10n.apiError(context, err);
                 return ErrorRetryCard(
                   message: msg,
                   onRetry: () => ref.read(cropDoctorProvider.notifier).refresh(),
@@ -287,12 +341,19 @@ class _CropDoctorScreenState extends ConsumerState<CropDoctorScreen> {
                     padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Column(
                       children: [
-                        const Icon(Icons.history_rounded, color: AppColors.textLight, size: 28),
+                        Icon(Icons.history_rounded, color: context.appColors.textLight, size: 28),
                         const SizedBox(height: 8),
-                        Text('No inspections yet', style: textTheme.titleMedium),
+                        Text(
+                          Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                  ?.crop_doctor_no_scans_title ??
+                              'No inspections yet',
+                          style: textTheme.titleMedium,
+                        ),
                         const SizedBox(height: 4),
                         Text(
-                          'Your previous leaf inspections will appear here.',
+                          Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                  ?.cropDoctorEmpty ??
+                              'Your previous leaf inspections will appear here.',
                           textAlign: TextAlign.center,
                           style: textTheme.bodySmall,
                         ),

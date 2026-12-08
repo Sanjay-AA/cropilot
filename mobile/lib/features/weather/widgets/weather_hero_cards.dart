@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/weather_models.dart';
 
@@ -97,26 +98,35 @@ class _WeatherCardBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.appColors.isDark;
     final gradient = switch (scene) {
-      WeatherScene.clearDay => const LinearGradient(
+      WeatherScene.clearDay => LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B68B2), Color(0xFF3086CD), Color(0xFF5CA8DC)],
+          colors: isDark
+              ? const [Color(0xFF12467A), Color(0xFF1E5D94), Color(0xFF2B76B0)]
+              : const [Color(0xFF1B68B2), Color(0xFF3086CD), Color(0xFF5CA8DC)],
         ),
-      WeatherScene.partlyCloudy => const LinearGradient(
+      WeatherScene.partlyCloudy => LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2B6FA8), Color(0xFF4F93C6), Color(0xFF7CB4DE)],
+          colors: isDark
+              ? const [Color(0xFF1B4B74), Color(0xFF2C638E), Color(0xFF3D7AA8)]
+              : const [Color(0xFF2B6FA8), Color(0xFF4F93C6), Color(0xFF7CB4DE)],
         ),
-      WeatherScene.rain => const LinearGradient(
+      WeatherScene.rain => LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF23344A), Color(0xFF374F6B), Color(0xFF4F6B88)],
+          colors: isDark
+              ? const [Color(0xFF162232), Color(0xFF24364B), Color(0xFF334A63)]
+              : const [Color(0xFF23344A), Color(0xFF374F6B), Color(0xFF4F6B88)],
         ),
-      WeatherScene.night => const LinearGradient(
+      WeatherScene.night => LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0B132B), Color(0xFF1C2541), Color(0xFF2D3A60)],
+          colors: isDark
+              ? const [Color(0xFF070D1F), Color(0xFF121A32), Color(0xFF1E2949)]
+              : const [Color(0xFF0B132B), Color(0xFF1C2541), Color(0xFF2D3A60)],
         ),
     };
 
@@ -699,7 +709,9 @@ class ClimateShieldHeroCard extends StatelessWidget {
                     Expanded(
                       child: _GlassMetric(
                         icon: Icons.water_drop_outlined,
-                        label: 'Humidity',
+                        label: Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.weatherHumidity ??
+                            'Humidity',
                         value: current?.humidityPct != null
                             ? '${current!.humidityPct!.toStringAsFixed(0)}%'
                             : '--',
@@ -708,7 +720,9 @@ class ClimateShieldHeroCard extends StatelessWidget {
                     Expanded(
                       child: _GlassMetric(
                         icon: Icons.grain_rounded,
-                        label: 'Rainfall',
+                        label: Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.weather_rainfall ??
+                            'Rainfall',
                         value: current?.precipitationMm != null
                             ? '${current!.precipitationMm!.toStringAsFixed(1)} mm'
                             : '--',
@@ -717,7 +731,9 @@ class ClimateShieldHeroCard extends StatelessWidget {
                     Expanded(
                       child: _GlassMetric(
                         icon: Icons.air_rounded,
-                        label: 'Wind Speed',
+                        label: Localizations.of<AppLocalizations>(context, AppLocalizations)
+                                ?.weather_wind_speed ??
+                            'Wind Speed',
                         value: current?.windSpeedKmh != null
                             ? '${current!.windSpeedKmh!.toStringAsFixed(0)} km/h'
                             : '--',

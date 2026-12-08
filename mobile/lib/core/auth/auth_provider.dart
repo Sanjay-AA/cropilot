@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_config.dart';
 import '../network/api_client.dart';
+import '../preferences/app_preferences_provider.dart';
 import 'demo_provider.dart';
 
 /// Exposes the Supabase client once `Supabase.initialize` has run in `main()`.
@@ -29,6 +30,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
       final demo = ref.read(demoProvider);
       return demo.isDemo ? demo.accessToken : client.auth.currentSession?.accessToken;
     },
+    getLanguageCode: () => ref.read(appPreferencesProvider).languageCode,
   );
 });
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from app.auth import AuthenticatedUser, get_current_user
+from app.i18n import normalize_language, resolve_language
 from app.schemas import ChatMessageOut, FarmBrainChatRequest, FarmBrainChatResponse
 from app.services.demo_service import build_demo_weather, table_name
 from app.services.gemini_service import (
@@ -345,10 +346,12 @@ async def chat_with_farmbrain(
     gemini: GeminiChatService = Depends(get_gemini_service),
     weather_provider: OpenMeteoClient = Depends(get_open_meteo_client),
     weather_cache: WeatherCache = Depends(get_weather_cache),
+    req_lang: str = Depends(resolve_language),
 ) -> FarmBrainChatResponse:
     """Send a message to FarmBrain AI with farm/plot/irrigation context and persist history."""
     turn = await _prepare_chat_turn(payload, user, db, weather_provider, weather_cache)
     include_followups = payload.response_style != "spoken"
+    effective_lang = normalize_language(payload.lang) or req_lang
 
     if isinstance(gemini, GeminiChatService):
         raw_reply = await gemini.generate_reply(
@@ -360,6 +363,7 @@ async def chat_with_farmbrain(
             response_style=payload.response_style,
             has_scan=turn["has_scan"],
             include_followups=include_followups,
+            language=effective_lang,
         )
     else:
         raw_reply = await gemini.generate_reply(
@@ -390,9 +394,11 @@ async def stream_chat_with_farmbrain(
     gemini: GeminiChatService = Depends(get_gemini_service),
     weather_provider: OpenMeteoClient = Depends(get_open_meteo_client),
     weather_cache: WeatherCache = Depends(get_weather_cache),
+    req_lang: str = Depends(resolve_language),
 ) -> StreamingResponse:
     """Stream FarmBrain AI reply over Server-Sent Events (SSE), with graceful fallback."""
     turn = await _prepare_chat_turn(payload, user, db, weather_provider, weather_cache)
+    effective_lang = normalize_language(payload.lang) or req_lang
 
     async def event_stream() -> AsyncIterator[str]:
         try:
@@ -407,6 +413,7 @@ async def stream_chat_with_farmbrain(
                     image_mime_type=turn["image_mime_type"],
                     response_style=payload.response_style,
                     has_scan=turn["has_scan"],
+                    language=effective_lang,
                 ):
                     etype = event.get("type")
                     if etype == "token":

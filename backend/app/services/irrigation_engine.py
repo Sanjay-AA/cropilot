@@ -51,6 +51,8 @@ def compute_plot_recommendation(
             "status": "insufficient_data",
             "depth_range_mm": None,
             "reason": f"Missing required inputs: {', '.join(missing)}.",
+            "reason_code": "irr_missing_inputs",
+            "reason_params": {"missing": ", ".join(missing)},
             "missing_inputs": missing,
             "source": "unavailable",
             "defaults_notice": defaults.DEFAULTS_NOTICE,
@@ -79,6 +81,12 @@ def compute_plot_recommendation(
                 f"Recent/forecast rain ({effective_rain_mm:.1f} mm effective) "
                 f"covers today's {crop} water need ({crop_need_mm:.1f} mm)."
             ),
+            "reason_code": "irr_rain_covers_need",
+            "reason_params": {
+                "rain_mm": round(effective_rain_mm, 1),
+                "crop": crop,
+                "need_mm": round(crop_need_mm, 1),
+            },
             "missing_inputs": [],
             "source": "model estimate",
             "defaults_notice": defaults.DEFAULTS_NOTICE,
@@ -89,12 +97,20 @@ def compute_plot_recommendation(
 
     if net_deficit_mm <= 6.0:
         status_val = "within_24h"
+        reason_code = "irr_moderate_deficit"
+        reason_params: dict[str, Any] = {"crop": crop, "stage": stage}
         reason = (
             f"Moderate water deficit for {crop} ({stage}); "
             f"plan irrigation within 24 hours."
         )
     else:
         status_val = "today"
+        reason_code = "irr_today_deficit"
+        reason_params = {
+            "et0_mm": round(float(et0_today), 1),
+            "crop": crop,
+            "stage": stage,
+        }
         reason = (
             f"Modelled ET0 ({float(et0_today):.1f} mm) exceeds effective rain; "
             f"irrigate {crop} ({stage}) today."
@@ -107,6 +123,8 @@ def compute_plot_recommendation(
         "status": status_val,
         "depth_range_mm": f"{low_mm}–{high_mm} mm",
         "reason": reason,
+        "reason_code": reason_code,
+        "reason_params": reason_params,
         "missing_inputs": [],
         "source": "model estimate",
         "defaults_notice": defaults.DEFAULTS_NOTICE,

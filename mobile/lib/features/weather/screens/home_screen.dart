@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_provider.dart';
-import '../../../core/network/api_client.dart';
+import '../../../core/l10n/backend_l10n.dart';
+import '../../../core/l10n/formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
 import '../models/weather_models.dart';
@@ -17,8 +19,14 @@ class HomeScreen extends ConsumerWidget {
 
   final ValueChanged<int> onSwitchTab;
 
-  String _greeting([DateTime? now]) {
+  String _greeting(BuildContext context, WidgetRef ref, [DateTime? now]) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final hour = (now ?? DateTime.now()).hour;
+    if (l10n != null) {
+      if (hour < 12) return l10n.homeGreetingMorning(_userName(context, ref));
+      if (hour < 17) return l10n.homeGreetingAfternoon(_userName(context, ref));
+      return l10n.homeGreetingEvening(_userName(context, ref));
+    }
     if (hour < 12) return 'Good Morning';
     if (hour < 17) return 'Good Afternoon';
     return 'Good Evening';
@@ -32,7 +40,7 @@ class HomeScreen extends ConsumerWidget {
         .join(' ');
   }
 
-  String _userName(WidgetRef ref) {
+  String _userName(BuildContext context, WidgetRef ref) {
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     final metaName = user?.userMetadata?['full_name'];
     if (metaName is String && metaName.trim().isNotEmpty) {
@@ -42,7 +50,9 @@ class HomeScreen extends ConsumerWidget {
     if (email != null && email.contains('@')) {
       return _capitalizeWords(email.split('@').first);
     }
-    return 'Farmer';
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)
+            ?.homeGreetingFarmer ??
+        'Farmer';
   }
 
   String _formatUpdated(String? iso) {
@@ -84,37 +94,68 @@ class HomeScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_greeting(), style: textTheme.bodySmall),
-                    Text(_userName(ref), style: textTheme.titleLarge),
-                  ],
-                ),
-                Stack(
-                  children: [
-                    IconButton(
-                      tooltip: 'Notifications',
-                      onPressed: () => context.push('/notifications'),
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.white,
-                        side: const BorderSide(color: AppColors.border),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_greeting(context, ref), style: textTheme.bodySmall),
+                      Text(
+                        _userName(context, ref),
+                        style: textTheme.titleLarge,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      icon: const Icon(Icons.notifications_none_rounded, color: AppColors.textPrimary),
-                    ),
-                    if (alertCount > 0)
-                      Positioned(
-                        right: 10,
-                        top: 10,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
+                    ],
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      children: [
+                        IconButton(
+                          tooltip: 'Notifications',
+                          onPressed: () => context.push('/notifications'),
+                          style: IconButton.styleFrom(
+                            backgroundColor: context.appColors.surface,
+                            side: BorderSide(color: context.appColors.border),
+                          ),
+                          icon: Icon(
+                            Icons.notifications_none_rounded,
+                            color: context.appColors.textPrimary,
                           ),
                         ),
+                        if (alertCount > 0)
+                          Positioned(
+                            right: 10,
+                            top: 10,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: context.appColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: Localizations.of<AppLocalizations>(
+                            context,
+                            AppLocalizations,
+                          )?.settingsTitle ??
+                          'Settings',
+                      onPressed: () => context.push('/settings'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: context.appColors.surface,
+                        side: BorderSide(color: context.appColors.border),
                       ),
+                      icon: Icon(
+                        Icons.settings_outlined,
+                        color: context.appColors.textPrimary,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -124,9 +165,7 @@ class HomeScreen extends ConsumerWidget {
             weatherAsync.when(
               loading: () => const WeatherHeroSkeleton(),
               error: (err, _) {
-                final msg = err is ApiException
-                    ? err.message
-                    : 'Unable to load weather (${err.runtimeType}): $err';
+                final msg = BackendL10n.apiError(context, err);
                 return ErrorRetryCard(
                   message: msg,
                   onRetry: () => ref.read(weatherProvider.notifier).refresh(),
@@ -164,6 +203,7 @@ class HomeScreen extends ConsumerWidget {
       );
     }
 
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     if (!weather.hasCoordinates) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,16 +212,17 @@ class HomeScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Set farm location', style: textTheme.titleLarge),
+                Text(l10n?.homeSetLocationTitle ?? 'Set farm location', style: textTheme.titleLarge),
                 const SizedBox(height: 4),
                 Text(
-                  'Search and save your farm location to see live weather and forecasts.',
+                  l10n?.home_set_location_desc ??
+                      'Search and save your farm location to see live weather and forecasts.',
                   style: textTheme.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 ElevatedButton(
                   onPressed: () => context.push('/my-farm/register', extra: primaryFarm),
-                  child: const Text('Set farm location'),
+                  child: Text(l10n?.homeSetLocationTitle ?? 'Set farm location'),
                 ),
               ],
             ),
@@ -193,7 +234,11 @@ class HomeScreen extends ConsumerWidget {
     }
 
     final current = weather.current;
-    final sourceLabel = formatWeatherSourceBadge(weather);
+    final sourceLabel = BackendL10n.sourceLabel(
+      context,
+      weather.source,
+      stale: weather.stale,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,13 +264,24 @@ class HomeScreen extends ConsumerWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryTint,
+                      color: context.appColors.primaryTint,
                       borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
-                    child: const Icon(Icons.wb_sunny_outlined, color: AppColors.primary, size: 16),
+                    child: Icon(
+                      Icons.wb_sunny_outlined,
+                      color: context.appColors.primary,
+                      size: 16,
+                    ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text('Climate Shield', style: textTheme.titleMedium)),
+                  Expanded(
+                    child: Text(
+                      Localizations.of<AppLocalizations>(context, AppLocalizations)
+                              ?.homeClimateShield ??
+                          'Climate Shield',
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
                   StatusPill(label: sourceLabel),
                 ],
               ),
@@ -233,8 +289,10 @@ class HomeScreen extends ConsumerWidget {
               if (weather.source == 'unavailable' || current == null)
                 Text(
                   weather.unavailableReason != null
-                      ? 'Weather unavailable (${weather.unavailableReason}). Pull down to retry.'
-                      : 'Weather data is currently unavailable. Pull down to retry.',
+                      ? (l10n?.home_weather_unavailable_reason(weather.unavailableReason!) ??
+                          'Weather unavailable (${weather.unavailableReason}). Pull down to retry.')
+                      : (l10n?.home_weather_unavailable_generic ??
+                          'Weather data is currently unavailable. Pull down to retry.'),
                   style: textTheme.bodySmall,
                 )
               else
@@ -242,39 +300,34 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _MetricTile(
-                        label: 'Temperature',
-                        value: current.temperatureC != null
-                            ? '${current.temperatureC!.toStringAsFixed(1)}°C'
-                            : '--',
+                        label: l10n?.weather_temperature ?? 'Temperature',
+                        value: AppFormatters.formatTempC(context, current.temperatureC),
                       ),
                     ),
                     Expanded(
                       child: _MetricTile(
-                        label: 'Humidity',
-                        value: current.humidityPct != null
-                            ? '${current.humidityPct!.toStringAsFixed(0)}%'
-                            : '--',
+                        label: l10n?.weatherHumidity ?? 'Humidity',
+                        value: AppFormatters.formatPercent(context, current.humidityPct),
                       ),
                     ),
                     Expanded(
                       child: _MetricTile(
-                        label: 'Rainfall',
-                        value: current.precipitationMm != null
-                            ? '${current.precipitationMm!.toStringAsFixed(1)} mm'
-                            : '--',
+                        label: l10n?.weather_rainfall ?? 'Rainfall',
+                        value: AppFormatters.formatRainMm(context, current.precipitationMm),
                       ),
                     ),
                   ],
                 ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Updated ${_formatUpdated(weather.fetchedAt)}',
+                l10n?.home_updated_at(_formatUpdated(weather.fetchedAt)) ??
+                    'Updated ${_formatUpdated(weather.fetchedAt)}',
                 style: textTheme.bodySmall,
               ),
               const SizedBox(height: AppSpacing.md),
               ElevatedButton(
                 onPressed: () => context.push('/climate-shield'),
-                child: const Text('Open Climate Shield'),
+                child: Text(l10n?.home_open_climate_shield ?? 'Open Climate Shield'),
               ),
             ],
           ),
@@ -306,8 +359,11 @@ class HomeScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('NeuroIrrigation', style: textTheme.titleMedium),
-                        Text('Model estimate & irrigation logs', style: textTheme.bodySmall),
+                        Text(l10n?.homeNeuroIrrigation ?? 'NeuroIrrigation', style: textTheme.titleMedium),
+                        Text(
+                          l10n?.home_neuro_subtitle ?? 'Model estimate & irrigation logs',
+                          style: textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -316,7 +372,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
               ElevatedButton(
                 onPressed: () => context.push('/neuro-irrigation'),
-                child: const Text('Open NeuroIrrigation'),
+                child: Text(l10n?.home_open_neuro_irrigation ?? 'Open NeuroIrrigation'),
               ),
             ],
           ),
@@ -334,17 +390,18 @@ class _MetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+        Text(label, style: TextStyle(fontSize: 10.5, color: c.textMuted)),
         const SizedBox(height: 3),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: c.textPrimary,
           ),
         ),
       ],
@@ -359,22 +416,28 @@ class _QuickShortcutsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     return Row(
       children: [
         Expanded(
           child: InkWell(
             onTap: () => onSwitchTab(1),
             borderRadius: BorderRadius.circular(AppRadii.xl),
-            child: const SectionCard(
-              padding: EdgeInsets.all(14),
+            child: SectionCard(
+              padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  Icon(Icons.document_scanner_outlined, color: AppColors.primary, size: 20),
-                  SizedBox(width: 8),
+                  Icon(Icons.document_scanner_outlined, color: c.primary, size: 20),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Crop Doctor',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      l10n?.navCropDoctor ?? 'Crop Doctor',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -387,16 +450,20 @@ class _QuickShortcutsRow extends StatelessWidget {
           child: InkWell(
             onTap: () => onSwitchTab(2),
             borderRadius: BorderRadius.circular(AppRadii.xl),
-            child: const SectionCard(
-              padding: EdgeInsets.all(14),
+            child: SectionCard(
+              padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  Icon(Icons.auto_awesome_outlined, color: AppColors.primary, size: 20),
-                  SizedBox(width: 8),
+                  Icon(Icons.auto_awesome_outlined, color: c.primary, size: 20),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'FarmBrain',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      l10n?.navFarmBrain ?? 'FarmBrain',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
                     ),
                   ),
                 ],

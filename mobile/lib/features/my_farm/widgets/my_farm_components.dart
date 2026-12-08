@@ -1,40 +1,53 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/backend_l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../models/farm_models.dart';
 
-/// Shared white card matching Figma My Farm component style.
+/// Shared surface card matching Figma My Farm component style (light & dark).
 class SectionCard extends StatelessWidget {
   const SectionCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.lg),
-    this.backgroundColor = AppColors.white,
-    this.borderColor = AppColors.border,
+    this.backgroundColor,
+    this.borderColor,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color backgroundColor;
-  final Color borderColor;
+  final Color? backgroundColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Container(
       decoration: BoxDecoration(
-        color: backgroundColor,
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: Border.all(color: borderColor),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D0F172A),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: c.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x0D0F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
-      padding: padding,
-      child: child,
+      child: Material(
+        color: backgroundColor ?? c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.xl),
+          side: BorderSide(color: borderColor ?? c.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padding,
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -44,20 +57,21 @@ class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
     required this.label,
-    this.backgroundColor = AppColors.primaryTint,
-    this.textColor = AppColors.primary,
+    this.backgroundColor,
+    this.textColor,
   });
 
   final String label;
-  final Color backgroundColor;
-  final Color textColor;
+  final Color? backgroundColor;
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: backgroundColor ?? c.primaryTint,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
@@ -65,7 +79,7 @@ class StatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: textColor,
+          color: textColor ?? c.primary,
         ),
       ),
     );
@@ -85,7 +99,10 @@ class PlotListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unit = plot.areaUnit ?? 'acres';
+    final c = context.appColors;
+    final cropLabel = BackendL10n.cropName(context, plot.crop);
+    final stageLabel = BackendL10n.growthStage(context, plot.growthStage);
+    final unit = BackendL10n.areaUnit(context, plot.areaUnit, plot.area);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadii.xl),
@@ -97,12 +114,12 @@ class PlotListCard extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: AppColors.primaryTint,
+                color: c.primaryTint,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
               ),
               child: Icon(
                 cropIconFor(plot.crop),
-                color: AppColors.primary,
+                color: c.primary,
                 size: 22,
               ),
             ),
@@ -112,27 +129,27 @@ class PlotListCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${plot.name} · ${plot.crop}',
-                    style: const TextStyle(
+                    '${plot.name} · $cropLabel',
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: c.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${plot.growthStage} · ${plot.area} $unit',
-                    style: const TextStyle(
+                    '$stageLabel · ${plot.area} $unit',
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.textMuted,
+                      color: c.textMuted,
                     ),
                   ),
                 ],
               ),
             ),
-            StatusPill(label: plot.growthStage),
+            StatusPill(label: stageLabel),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.textLight),
+            Icon(Icons.chevron_right_rounded, color: c.textLight),
           ],
         ),
       ),
@@ -165,6 +182,7 @@ class CropPickerGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -173,7 +191,7 @@ class CropPickerGrid extends StatelessWidget {
         crossAxisCount: 3,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        childAspectRatio: 1.25,
+        childAspectRatio: 1.08,
       ),
       itemBuilder: (context, index) {
         final crop = crops[index];
@@ -182,11 +200,12 @@ class CropPickerGrid extends StatelessWidget {
           onTap: () => onSelect(crop),
           borderRadius: BorderRadius.circular(AppRadii.lg),
           child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.primaryTint : AppColors.white,
+              color: isSelected ? c.primaryTint : c.surface,
               borderRadius: BorderRadius.circular(AppRadii.lg),
               border: Border.all(
-                color: isSelected ? AppColors.primary : AppColors.borderInput,
+                color: isSelected ? c.primary : c.borderInput,
                 width: isSelected ? 1.5 : 1,
               ),
             ),
@@ -196,16 +215,18 @@ class CropPickerGrid extends StatelessWidget {
                 Icon(
                   cropIconFor(crop),
                   size: 22,
-                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                  color: isSelected ? c.primary : c.textSecondary,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
-                  crop,
+                  BackendL10n.cropName(context, crop),
                   textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                    color: isSelected ? c.primary : c.textPrimary,
                   ),
                 ),
               ],
@@ -228,6 +249,8 @@ class EmptyFarmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final c = context.appColors;
     return SectionCard(
       padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
@@ -236,34 +259,35 @@ class EmptyFarmCard extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: AppColors.primaryTint,
+              color: c.primaryTint,
               borderRadius: BorderRadius.circular(AppRadii.xl),
             ),
-            child: const Icon(Icons.agriculture_rounded, color: AppColors.primary, size: 30),
+            child: Icon(Icons.agriculture_rounded, color: c.primary, size: 30),
           ),
           const SizedBox(height: AppSpacing.md),
-          const Text(
-            'No farm registered yet',
+          Text(
+            l10n?.myFarmEmptyTitle ?? 'No farm registered yet',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: c.textPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          const Text(
-            'Register your farm and add plots to track crops, growth stages, and field conditions.',
+          Text(
+            l10n?.myFarmEmptyBody ??
+                'Register your farm and add plots to track crops, growth stages, and field conditions.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
-              color: AppColors.textMuted,
+              color: c.textMuted,
               height: 1.4,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
           ElevatedButton(
             onPressed: onAddFarm,
-            child: const Text('Add your farm'),
+            child: Text(l10n?.myFarmAddFarm ?? 'Add your farm'),
           ),
         ],
       ),
@@ -284,23 +308,25 @@ class ErrorRetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     return SectionCard(
-      backgroundColor: AppColors.errorTint,
-      borderColor: const Color(0xFFFECACA),
+      backgroundColor: c.errorTint,
+      borderColor: c.error.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+              Icon(Icons.error_outline_rounded, color: c.error, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.error,
+                    color: c.error,
                   ),
                 ),
               ),
@@ -309,7 +335,7 @@ class ErrorRetryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           ElevatedButton(
             onPressed: onRetry,
-            child: const Text('Retry'),
+            child: Text(l10n?.retry ?? 'Retry'),
           ),
         ],
       ),

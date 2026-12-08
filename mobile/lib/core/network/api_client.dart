@@ -40,25 +40,30 @@ class ApiClient {
   ApiClient({
     required String baseUrl,
     required String? Function() getAccessToken,
+    String Function()? getLanguageCode,
     http.Client? httpClient,
     Duration timeout = const Duration(seconds: 15),
   })  : _baseUrl = baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
         _getAccessToken = getAccessToken,
+        _getLanguageCode = getLanguageCode,
         _httpClient = httpClient ?? http.Client(),
         _timeout = timeout;
 
   final String _baseUrl;
   final String? Function() _getAccessToken;
+  final String Function()? _getLanguageCode;
   final http.Client _httpClient;
   final Duration _timeout;
 
   Map<String, String> _buildHeaders({bool hasBody = false}) {
     final token = _getAccessToken();
+    final lang = _getLanguageCode?.call().trim();
     return <String, String>{
       'Accept': 'application/json',
       if (hasBody) 'Content-Type': 'application/json',
+      if (lang != null && lang.isNotEmpty) 'Accept-Language': lang,
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
@@ -134,10 +139,10 @@ class ApiClient {
         code: 'timeout',
         message: 'Request timed out. Please try again.',
       );
-    } on SocketException {
-      throw const ApiException(
+    } on SocketException catch (e) {
+      throw ApiException(
         code: 'network_error',
-        message: 'Cannot reach the server. Check your internet connection.',
+        message: 'Could not reach server ($_baseUrl): ${e.message}',
       );
     }
 
@@ -229,6 +234,10 @@ class ApiClient {
     try {
       final request = http.MultipartRequest('POST', uri);
       request.headers['Accept'] = 'application/json';
+      final lang = _getLanguageCode?.call().trim();
+      if (lang != null && lang.isNotEmpty) {
+        request.headers['Accept-Language'] = lang;
+      }
       if (token != null && token.isNotEmpty) {
         request.headers['Authorization'] = 'Bearer $token';
       }
@@ -255,10 +264,10 @@ class ApiClient {
         code: 'timeout',
         message: 'Scan timed out after 30 seconds. Please try again.',
       );
-    } on SocketException {
-      throw const ApiException(
+    } on SocketException catch (e) {
+      throw ApiException(
         code: 'network_error',
-        message: 'Could not reach the server. Please check your internet connection.',
+        message: 'Could not reach server ($_baseUrl): ${e.message}',
       );
     } on http.ClientException catch (e) {
       throw ApiException(
@@ -288,10 +297,10 @@ class ApiClient {
         code: 'timeout',
         message: 'Request timed out after 15 seconds. Please check your connection and retry.',
       );
-    } on SocketException {
-      throw const ApiException(
+    } on SocketException catch (e) {
+      throw ApiException(
         code: 'network_error',
-        message: 'Could not reach the server. Please check your internet connection.',
+        message: 'Could not reach server ($_baseUrl): ${e.message}',
       );
     } on http.ClientException catch (e) {
       throw ApiException(

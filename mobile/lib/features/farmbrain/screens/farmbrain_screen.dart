@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/preferences/app_preferences_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../crop_doctor/providers/crop_doctor_provider.dart';
 import '../../my_farm/providers/my_farm_provider.dart';
 import '../../my_farm/widgets/my_farm_components.dart';
@@ -29,10 +31,24 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
   String? _voiceNotice;
   Map<VoiceLanguage, VoiceLanguageStatus> _langAvailability = const {};
 
+  static VoiceLanguage _voiceLangForCode(String code) {
+    switch (code) {
+      case 'ta':
+        return VoiceLanguage.taIn;
+      case 'hi':
+        return VoiceLanguage.hiIn;
+      default:
+        return VoiceLanguage.enIn;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _voiceService = ref.read(voiceServiceProvider);
+    _voiceLang = _voiceLangForCode(
+      ref.read(appPreferencesProvider).effectiveVoiceLanguage,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final avail = await _voiceService.checkLanguageAvailability();
       if (mounted) {
@@ -297,14 +313,23 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      'Hello, Farmer!',
+                      Localizations.of<AppLocalizations>(context, AppLocalizations)
+                              ?.farmBrainWelcomeTitle ??
+                          'Hello, Farmer!',
                       style: textTheme.headlineMedium?.copyWith(fontSize: 26),
                     ),
                     const SizedBox(height: 4),
-                    Text('How can I help you today?', style: textTheme.titleLarge),
+                    Text(
+                      Localizations.of<AppLocalizations>(context, AppLocalizations)
+                              ?.farmBrainWelcomeSubtitle ??
+                          'How can I help you today?',
+                      style: textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 4),
                     Text(
-                      'Your intelligent companion for\nsmarter farming decisions.',
+                      Localizations.of<AppLocalizations>(context, AppLocalizations)
+                              ?.farmBrainWelcomeHint ??
+                          'Your intelligent companion for\nsmarter farming decisions.',
                       textAlign: TextAlign.center,
                       style: textTheme.bodySmall,
                     ),
@@ -313,7 +338,12 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
 
-              Text('Things you can ask', style: textTheme.titleMedium),
+              Text(
+                Localizations.of<AppLocalizations>(context, AppLocalizations)
+                        ?.farmBrainSuggestionsTitle ??
+                    'Things you can ask',
+                style: textTheme.titleMedium,
+              ),
               const SizedBox(height: AppSpacing.sm),
 
               GridView.builder(
@@ -324,7 +354,7 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
                   crossAxisCount: 2,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.55,
+                  childAspectRatio: 1.05,
                 ),
                 itemBuilder: (context, index) {
                   final item = suggestions[index];
@@ -362,7 +392,9 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
           ),
         ),
         _buildInputBar(
-          hint: 'Ask FarmBrain anything...',
+          hint: Localizations.of<AppLocalizations>(context, AppLocalizations)
+                  ?.farmBrainInputHint ??
+              'Ask FarmBrain anything...',
           chatState: chatState,
         ),
       ],
@@ -409,9 +441,11 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
                     ? null
                     : () => ref.read(farmBrainProvider.notifier).startNewConversation(),
                 icon: const Icon(Icons.add_comment_outlined, size: 16, color: AppColors.primary),
-                label: const Text(
-                  'New',
-                  style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700),
+                label: Text(
+                  Localizations.of<AppLocalizations>(context, AppLocalizations)
+                          ?.farmBrainNewChat ??
+                      'New',
+                  style: TextStyle(color: context.appColors.primary, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -478,11 +512,12 @@ class _FarmBrainScreenState extends ConsumerState<FarmBrainScreen> {
     final sttMissing = status != null && !status.sttAvailable;
     final ttsMissing = status != null && !status.ttsAvailable;
 
+    final c = context.appColors;
     return Container(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 8, AppSpacing.lg, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.bgApp,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: c.bgApp,
+        border: Border(top: BorderSide(color: c.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -683,15 +718,16 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     if (message.isUser) {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
           margin: const EdgeInsets.only(bottom: 12, left: 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: const BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.only(
+          decoration: BoxDecoration(
+            color: c.primary,
+            borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(16),
               topRight: Radius.circular(16),
               bottomLeft: Radius.circular(16),
@@ -700,8 +736,8 @@ class _MessageBubble extends StatelessWidget {
           ),
           child: Text(
             message.content,
-            style: const TextStyle(
-              color: AppColors.white,
+            style: TextStyle(
+              color: c.isDark ? const Color(0xFF062111) : AppColors.white,
               fontSize: 13,
               height: 1.45,
             ),
@@ -719,16 +755,16 @@ class _MessageBubble extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.primary),
+                Icon(Icons.auto_awesome_rounded, size: 14, color: c.primary),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'Source: ${(message.sourceLabel ?? 'gemini').toUpperCase()} · AI-suggested, not a confirmed diagnosis',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.3,
-                      color: AppColors.textMuted,
+                      color: c.textMuted,
                     ),
                   ),
                 ),
@@ -738,17 +774,17 @@ class _MessageBubble extends StatelessWidget {
                     onPressed: onSpeak,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    icon: const Icon(Icons.volume_up_outlined, size: 16, color: AppColors.primary),
+                    icon: Icon(Icons.volume_up_outlined, size: 16, color: c.primary),
                   ),
               ],
             ),
             const SizedBox(height: 8),
             MarkdownMessageText(
               text: message.content,
-              baseStyle: const TextStyle(
+              baseStyle: TextStyle(
                 fontSize: 13,
                 height: 1.45,
-                color: AppColors.textPrimary,
+                color: c.textPrimary,
               ),
             ),
             if (message.followUps.isNotEmpty) ...[
@@ -761,14 +797,14 @@ class _MessageBubble extends StatelessWidget {
                     ActionChip(
                       label: Text(
                         q,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
+                          color: c.primaryDark,
                         ),
                       ),
-                      backgroundColor: AppColors.primaryTint,
-                      side: const BorderSide(color: AppColors.border),
+                      backgroundColor: c.primaryTint,
+                      side: BorderSide(color: c.border),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onPressed: onFollowUpTap == null ? null : () => onFollowUpTap!(q),
